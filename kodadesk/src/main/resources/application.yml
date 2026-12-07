@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: kodadesk
+
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
+
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+server:
+  port: 9099
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include:
+          - health
+          - info
+
+  endpoint:
+    health:
+      show-details: never
+
+scalar:
+  enabled: false

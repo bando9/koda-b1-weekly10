@@ -1,0 +1,21 @@
+logging:
+  level:
+    root: INFO
+    "[com.koda.kodadesk]": DEBUG
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include:
+          - health
+          - info
+          - metrics
+          - loggers
+
+scalar:
+  enabled: true
+  path: /api
+  page-title: KodaDesk API Documentation
+  url: /v3/api-docs
+  title: Helpdesk Management System API

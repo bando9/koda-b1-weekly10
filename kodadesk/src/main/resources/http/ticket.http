@@ -1,0 +1,6 @@
+@baseUrl=http://localhost:9099
+
+
+# Get by ID
+GET {{baseUrl}}/api/tickets/5
+Accept: application/json
