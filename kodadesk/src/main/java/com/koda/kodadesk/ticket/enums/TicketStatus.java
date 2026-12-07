@@ -2,7 +2,7 @@ package com.koda.kodadesk.ticket.enums;
 
 public enum TicketStatus {
     OPEN,
-    INPROGRESS,
+    IN_PROGRESS,
     RESOLVED,
     CLOSED
 }

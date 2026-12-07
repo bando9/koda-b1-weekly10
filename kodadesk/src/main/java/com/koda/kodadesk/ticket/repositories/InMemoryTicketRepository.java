@@ -31,7 +31,7 @@ public class InMemoryTicketRepository implements TicketRepository {
                     3L, new Ticket(3L, "KD-202612-0003", "ticket dummy #3", "desc null", "info null", "category 01",
                             TicketPriority.LOW, TicketStatus.OPEN, LocalDateTime.now()),
                     4L, new Ticket(4L, "KD-202612-0004", "ticket dummy #4", "desc null", "info null", "category 01",
-                            TicketPriority.HIGH, TicketStatus.INPROGRESS, LocalDateTime.now()),
+                            TicketPriority.HIGH, TicketStatus.IN_PROGRESS, LocalDateTime.now()),
                     5L, new Ticket(5L, "KD-202612-0005", "ticket dummy #5", "desc null", "info null", "category 01",
                             TicketPriority.LOW, TicketStatus.OPEN, LocalDateTime.now())));
 
@@ -54,8 +54,15 @@ public class InMemoryTicketRepository implements TicketRepository {
 
     @Override
     public List<Ticket> findAfter(long afterId, int limit) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'findAfter'");
+        if (afterId < 0 || limit < 1 || limit > 101) {
+            throw new IllegalArgumentException("invalid pagination parameter");
+        }
+
+        return tickets.tailMap(afterId, false)
+                .values()
+                .stream()
+                .limit(limit)
+                .toList();
     }
 
     @Override
