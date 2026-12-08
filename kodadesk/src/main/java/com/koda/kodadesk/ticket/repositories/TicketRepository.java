@@ -9,6 +9,8 @@ import com.koda.kodadesk.ticket.enums.TicketStatus;
 import com.koda.kodadesk.ticket.models.Ticket;
 
 public interface TicketRepository {
+    List<Ticket> findAll();
+
     Optional<Ticket> findById(long id);
 
     List<Ticket> findAfter(long afterId, int limit);

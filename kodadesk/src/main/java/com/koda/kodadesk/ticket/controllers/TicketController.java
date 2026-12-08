@@ -17,6 +17,8 @@ import com.koda.kodadesk.ticket.dtos.CreateTicketRequest;
 import com.koda.kodadesk.ticket.dtos.TicketPageResponse;
 import com.koda.kodadesk.ticket.dtos.TicketResponse;
 import com.koda.kodadesk.ticket.dtos.UpdateTicketRequest;
+import com.koda.kodadesk.ticket.enums.TicketPriority;
+import com.koda.kodadesk.ticket.enums.TicketStatus;
 import com.koda.kodadesk.ticket.exceptions.ResourceNotFoundException;
 import com.koda.kodadesk.ticket.services.TicketService;
 
@@ -50,15 +52,20 @@ public class TicketController {
     }
 
     @GetMapping
-    @Operation(summary = "Get all tickets")
+    @Operation(summary = "Get all tickets", description = "Get all tickets with search, filter, sort & pagination")
     public ResponseEntity<TicketPageResponse> findAll(
-            @RequestParam(defaultValue = "0") @PositiveOrZero long afterId,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String filter,
+            @RequestParam(required = false) TicketPriority priority,
+            @RequestParam(required = false) TicketStatus status,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir,
+            @RequestParam(defaultValue = "1") @PositiveOrZero int page,
             @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
-        var page = service.findPage(afterId, size);
 
-        var response = TicketPageResponse.from(page);
+        var ticketPage = service.findPage(search, filter, priority, status, sortBy, sortDir, page, size);
+        return ResponseEntity.ok(TicketPageResponse.from(ticketPage));
 
-        return ResponseEntity.ok(response);
     }
 
     @PostMapping

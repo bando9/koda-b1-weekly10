@@ -1,6 +1,7 @@
 package com.koda.kodadesk.ticket.repositories;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -108,6 +109,11 @@ public class InMemoryTicketRepository implements TicketRepository {
     @Override
     public boolean deleteById(long id) {
         return tickets.remove(id) != null;
+    }
+
+    @Override
+    public List<Ticket> findAll() {
+        return new ArrayList<>(tickets.values());
     }
 
     private String generateTicketNumber() {

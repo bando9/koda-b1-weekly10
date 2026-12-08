@@ -6,14 +6,23 @@ import com.koda.kodadesk.ticket.models.TicketPage;
 
 public record TicketPageResponse(
         List<TicketResponse> items,
-        Long nextCursor,
-        boolean hasMore) {
-    public static TicketPageResponse from(TicketPage page) {
-        List<TicketResponse> items = page.items()
+        int page,
+        int size,
+        long totalElements,
+        int totalPages,
+        boolean hasNext) {
+    public static TicketPageResponse from(TicketPage ticketPage) {
+        List<TicketResponse> items = ticketPage.items()
                 .stream()
                 .map(TicketResponse::from)
                 .toList();
 
-        return new TicketPageResponse(items, page.nextCursor(), page.hasMore());
+        return new TicketPageResponse(
+                items,
+                ticketPage.page(),
+                ticketPage.size(),
+                ticketPage.totalElements(),
+                ticketPage.totalPages(),
+                ticketPage.hasNext());
     }
 }
