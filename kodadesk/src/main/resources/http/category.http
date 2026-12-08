@@ -1,0 +1,12 @@
+@baseUrl=http://localhost:9099
+
+### Get All categories
+GET {{baseUrl}}/api/categories
+Accept: application/json
+
+
+@id=5
+### Get category by ID
+GET {{baseUrl}}/api/categories/{{id}}
+Accept: application/json
+
