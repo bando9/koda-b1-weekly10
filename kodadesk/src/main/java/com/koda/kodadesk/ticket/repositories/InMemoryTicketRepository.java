@@ -3,7 +3,9 @@ package com.koda.kodadesk.ticket.repositories;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentNavigableMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -68,26 +70,48 @@ public class InMemoryTicketRepository implements TicketRepository {
     @Override
     public Ticket create(String title, String description, TicketPriority priority, TicketStatus status,
             LocalDateTime createdAt) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'create'");
+        Ticket ticket;
+
+        do {
+            long id = lastId.incrementAndGet();
+            ticket = new Ticket(id, generateTicketNumber(), title, description, title, description, priority, status,
+                    LocalDateTime.now());
+        } while (!insertIfAbsent(ticket));
+
+        return ticket;
     }
 
     @Override
     public boolean insertIfAbsent(Ticket ticket) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'insertIfAbsent'");
+        Objects.requireNonNull(ticket, "Ticket is required");
+
+        boolean inserted = tickets.putIfAbsent(ticket.id(), ticket) == null;
+
+        if (inserted) {
+            lastId.accumulateAndGet(ticket.id(), Math::max);
+        }
+
+        return inserted;
     }
 
     @Override
     public Optional<Ticket> update(Ticket ticket) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'update'");
+        Objects.requireNonNull(ticket, "Ticket is required");
+
+        Ticket previous = tickets.replace(ticket.id(), ticket);
+
+        return previous == null
+                ? Optional.empty()
+                : Optional.of(ticket);
     }
 
     @Override
     public boolean deleteById(long id) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'deleteById'");
+        return tickets.remove(id) != null;
+    }
+
+    private String generateTicketNumber() {
+        return "KD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
     }
 
 }

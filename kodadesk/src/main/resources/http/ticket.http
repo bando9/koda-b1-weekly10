@@ -1,6 +1,36 @@
 @baseUrl=http://localhost:9099
 
 
-# Get by ID
-GET {{baseUrl}}/api/tickets/5
+# Get all with pagination
+GET {{baseUrl}}/api/tickets
 Accept: application/json
+
+### Get by ID
+GET {{baseUrl}}/api/tickets/8
+Accept: application/json
+
+### create
+POST {{baseUrl}}/api/tickets
+Accept: application/json
+Content-Type: application/json
+
+{
+    "title": "ticket dummy 100",
+    "description": "desc dummy 100",
+    "information": "info 100",
+    "category": "example",
+    "priority": "LOW"
+}
+
+### update (by user)
+PUT {{baseUrl}}/api/tickets/2
+Accept: application/json
+Content-Type: application/json
+
+{
+    "title": "ticket dummy 100",
+    "description": "desc dummy 100",
+    "information": "info 100",
+    "category": "example",
+    "priority": "LOW"
+}

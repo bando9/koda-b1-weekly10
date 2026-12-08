@@ -10,13 +10,13 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record Ticket(
-        @NotBlank(message = "ID is required") long id,
+        long id,
         @NotNull(message = "ticket number required") String ticketNumber,
         @NotBlank(message = "title is required") @Size(min = 3, max = 150) String title,
         String description,
         @NotBlank(message = "information is required") String information,
         String category,
-        @NotBlank(message = "priority is required") TicketPriority priority,
-        @NotBlank(message = "status is required") TicketStatus status,
+        @NotNull(message = "priority is required") TicketPriority priority,
+        @NotNull(message = "status is required") TicketStatus status,
         LocalDateTime createdAt) {
 }
