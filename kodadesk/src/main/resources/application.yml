@@ -1,7 +1,15 @@
 spring:
   application:
     name: kodadesk
-
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: "${kodadesk.storage.max-file-size-bytes}"
+      max-request-size: ${STORAGE_MAX_REQUEST_SIZE:6MB}
+      file-size-threshold: 0B
+  mvc:
+    problemdetails:
+      enabled: true
   web:
     error:
       include-message: never
@@ -25,6 +33,13 @@ management:
   endpoint:
     health:
       show-details: never
+
+kodadesk:
+  export:
+    enabled: false
+  storage:
+    root-directory: ${STORAGE_ROOT:./storage/tickets}
+    max-file-size-bytes: ${STORAGE_MAX_FILE_SIZE_BYTES:5242880}
 
 scalar:
   enabled: false
