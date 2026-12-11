@@ -14,5 +14,7 @@ public interface CategoryRepository {
 
     boolean insertIfAbsent(Category category);
 
+    Optional<Category> update(Category category);
+
     boolean deleteById(long id);
 }

@@ -41,7 +41,7 @@ public class TicketService {
             int page,
             int size) {
         if (page < 1) {
-            throw new IllegalArgumentException("Page index cannot be negative");
+            throw new InvalidTicketRequestException("Page index cannot be negative");
         }
 
         if (size < 1 || size > MAX_PAGE_SIZE) {
@@ -76,13 +76,19 @@ public class TicketService {
                 .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with ID" + id));
 
         if (existing.status() == TicketStatus.CLOSED && request.status() == TicketStatus.OPEN) {
-            throw new IllegalArgumentException("Cannot reopen a closed ticket");
+            throw new InvalidTicketRequestException("Cannot reopen a closed ticket");
         }
 
         Ticket replacement = new Ticket(existing.id(), existing.ticketNumber(), request.title(), request.description(),
                 request.information(), request.category(), request.priority(), request.status(), existing.createdAt());
 
         return repository.update(replacement);
+    }
+
+    // Delete
+    public boolean deleteById(long id) {
+        validateId(id);
+        return repository.deleteById(id);
     }
 
     // *Helpers
@@ -123,20 +129,20 @@ public class TicketService {
             case "priority" -> Comparator.comparing(Ticket::priority);
             case "status" -> Comparator.comparing(Ticket::status);
             case "createdAt" -> Comparator.comparing(Ticket::createdAt);
-            default -> throw new IllegalArgumentException("Invalid sortBy field: " + sortBy);
+            default -> throw new InvalidTicketRequestException("Invalid sortBy field: " + sortBy);
 
         };
 
         return switch (sortDir.toLowerCase()) {
             case "asc" -> comparator;
             case "desc" -> comparator.reversed();
-            default -> throw new IllegalArgumentException("invalid sortDir: must asc or desc");
+            default -> throw new InvalidTicketRequestException("invalid sortDir: must asc or desc");
         };
     }
 
     public void validateId(long id) {
         if (id <= 0) {
-            throw new IllegalArgumentException("Ticket ID cannot less than zero");
+            throw new InvalidTicketRequestException("Ticket ID cannot less than zero");
         }
     }
 

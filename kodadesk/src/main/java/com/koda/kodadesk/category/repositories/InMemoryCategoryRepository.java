@@ -78,6 +78,17 @@ public class InMemoryCategoryRepository implements CategoryRepository {
     }
 
     @Override
+    public Optional<Category> update(Category category) {
+        Objects.requireNonNull(category, "Ticket is required");
+
+        Category previous = categories.replace(category.id(), category);
+
+        return previous == null
+                ? Optional.empty()
+                : Optional.of(category);
+    }
+
+    @Override
     public boolean insertIfAbsent(Category category) {
         Objects.requireNonNull(category, "category is required");
 

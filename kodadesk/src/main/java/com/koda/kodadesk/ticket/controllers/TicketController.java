@@ -3,6 +3,7 @@ package com.koda.kodadesk.ticket.controllers;
 import java.net.URI;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,6 +28,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 
 @RestController
@@ -39,6 +41,7 @@ public class TicketController {
         this.service = service;
     }
 
+    // get by id
     @GetMapping("/{id}")
     @Operation(summary = "Get ticket by ID", description = "Get information from ticket by ID")
     public ResponseEntity<TicketResponse> findById(@PathVariable long id) {
@@ -51,6 +54,7 @@ public class TicketController {
                         .map(TicketResponse::from));
     }
 
+    // get all
     @GetMapping
     @Operation(summary = "Get all tickets", description = "Get all tickets with search, filter, sort & pagination")
     public ResponseEntity<TicketPageResponse> findAll(
@@ -68,6 +72,7 @@ public class TicketController {
 
     }
 
+    // create
     @PostMapping
     @Operation(summary = "Create a new ticket")
     public ResponseEntity<TicketResponse> create(@Valid @RequestBody CreateTicketRequest request) {
@@ -81,6 +86,7 @@ public class TicketController {
         return ResponseEntity.created(location).body(TicketResponse.from(ticket));
     }
 
+    // update
     @PutMapping("/{id}")
     @Operation(summary = "Update existing ticket")
     public ResponseEntity<TicketResponse> update(
@@ -89,6 +95,19 @@ public class TicketController {
         return service.update(id, request)
                 .map(ticket -> ResponseEntity.ok(TicketResponse.from(ticket)))
                 .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with ID " + id));
+    }
+
+    // delete
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Delete by ID")
+    public ResponseEntity<Void> delete(
+            @PathVariable("id") @Positive long id) {
+        boolean deleted = service.deleteById(id);
+        if (!deleted) {
+            throw new ResourceNotFoundException("id:" + id);
+        }
+
+        return deleted ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
 
 }
