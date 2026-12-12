@@ -1,12 +1,60 @@
 @baseUrl=http://localhost:9099
+@allowedOrigin = http://localhost:5173
+@disallowedOrigin = http://localhost:5555
 
-### Get All categories
+### Create Category - Happy Path
+POST {{baseUrl}}/api/categories
+Content-Type: application/json
+Accept: application/json
+Origin: {{allowedOrigin}}
+
+{
+  "name": "Infrastructure",
+  "description": "Server, cloud, and network infrastructure issues"
+}
+
+### Create Category - Error Path: Duplicate Name (409 Conflict / 400 Bad Request)
+POST {{baseUrl}}/api/categories
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "Infrastructure",
+  "description": "Duplicate category test"
+}
+
+### Create Category - Error Path: Invalid Input / Blank Name (400 Bad Request)
+POST {{baseUrl}}/api/categories
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "",
+  "description": "Invalid empty name"
+}
+
+### Get All Categories
 GET {{baseUrl}}/api/categories
 Accept: application/json
 
-
-@id=5
-### Get category by ID
-GET {{baseUrl}}/api/categories/{{id}}
+### Get Category by ID - Happy Path
+GET {{baseUrl}}/api/categories/1
 Accept: application/json
 
+### Get Category by ID - Error Path: Not Found (404)
+GET {{baseUrl}}/api/categories/999
+Accept: application/json
+
+### Update Category - Happy Path
+PUT {{baseUrl}}/api/categories/1
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "Network & Security",
+  "description": "Updated description for network and VPN issues"
+}
+
+### Delete Category - Happy Path
+DELETE {{baseUrl}}/api/categories/1
+Accept: application/json

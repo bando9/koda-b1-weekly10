@@ -1,5 +1,6 @@
 @baseUrl=http://localhost:9099
-
+@allowedOrigin = http://localhost:5173
+@disallowedOrigin = http://localhost:5555
 
 # Get all with pagination
 GET {{baseUrl}}/api/tickets
@@ -37,3 +38,124 @@ Content-Type: application/json
     "category": "example",
     "priority": "LOW"
 }
+
+
+### Create Ticket #1 - Happy Path (Status otomatis OPEN)
+POST {{baseUrl}}/api/tickets
+Content-Type: application/json
+Accept: application/json
+Origin: {{allowedOrigin}}
+X-Correlation-ID: req-create-ticket-001
+
+{
+  "title": "Corporate VPN Connection Timeout",
+  "description": "Unable to connect to corporate VPN gateway since 08:00 AM",
+  "information": "bando@company.com",
+  "category": "Network",
+  "priority": "CRITICAL"
+}
+
+### Create Ticket #2 - Happy Path (Untuk variasi data filtering)
+POST {{baseUrl}}/api/tickets
+Content-Type: application/json
+Accept: application/json
+
+{
+  "title": "Monitor Flickering on Desk B-12",
+  "description": "External HDMI display flickers intermittently",
+  "information": "andi@company.com",
+  "category": "Hardware",
+  "priority": "MEDIUM"
+}
+
+### Create Ticket - Error Path: Bean Validation Gagal (400 Bad Request)
+POST {{baseUrl}}/api/tickets
+Content-Type: application/json
+Accept: application/json
+
+{
+  "title": "ab",
+  "description": "",
+  "information": "",
+  "category": "",
+  "priority": null
+}
+
+### Get Ticket by ID - Happy Path
+GET {{baseUrl}}/api/tickets/1
+Accept: application/json
+
+### Get Ticket by ID - Error Path: Invalid ID <= 0 (400 Bad Request)
+GET {{baseUrl}}/api/tickets/0
+Accept: application/json
+
+### Get Ticket by ID - Error Path: Not Found (404 Not Found)
+GET {{baseUrl}}/api/tickets/999
+Accept: application/json
+
+### Update Ticket - Happy Path (Ubah status ke IN_PROGRESS)
+PUT {{baseUrl}}/api/tickets/1
+Content-Type: application/json
+Accept: application/json
+
+{
+  "title": "Corporate VPN Connection Timeout",
+  "description": "Investigating firewall rule on gateway",
+  "information": "bando@company.com",
+  "category": "Network",
+  "priority": "CRITICAL",
+  "status": "IN_PROGRESS"
+}
+
+### Update Ticket - Tutup Tiket (Ubah status ke CLOSED)
+PUT {{baseUrl}}/api/tickets/1
+Content-Type: application/json
+Accept: application/json
+
+{
+  "title": "Corporate VPN Connection Timeout",
+  "description": "Firewall rule fixed and verified",
+  "information": "bando@company.com",
+  "category": "Network",
+  "priority": "CRITICAL",
+  "status": "CLOSED"
+}
+
+### Update Ticket - Error Path: Reopen Closed Ticket (422 / 400 Business Rule Violation)
+PUT {{baseUrl}}/api/tickets/1
+Content-Type: application/json
+Accept: application/json
+
+{
+  "title": "Corporate VPN Connection Timeout",
+  "description": "Trying to reopen closed ticket",
+  "information": "bando@company.com",
+  "category": "Network",
+  "priority": "CRITICAL",
+  "status": "OPEN"
+}
+
+### Delete Ticket - Happy Path (204 No Content)
+DELETE {{baseUrl}}/api/tickets/2
+Accept: application/json
+
+### Delete Ticket - Error Path: Not Found (404 Not Found)
+DELETE {{baseUrl}}/api/tickets/999
+Accept: application/json
+
+
+### Get All Tickets (Default Pagination & Sorting)
+GET {{baseUrl}}/api/tickets?page=1&size=10
+Accept: application/json
+
+### Search by Keyword + Filter (Category, Priority, Status) + Sort
+GET {{baseUrl}}/api/tickets?search=vpn&filter=Network&priority=CRITICAL&status=OPEN&sortBy=createdAt&sortDir=desc&page=1&size=5
+Accept: application/json
+
+### Invalid Enum Priority (400 Bad Request)
+GET {{baseUrl}}/api/tickets?priority=SUPER_URGENT
+Accept: application/json
+
+### Page Size Melebihi Batas Maksimal (400 Bad Request)
+GET {{baseUrl}}/api/tickets?page=1&size=500
+Accept: application/json
