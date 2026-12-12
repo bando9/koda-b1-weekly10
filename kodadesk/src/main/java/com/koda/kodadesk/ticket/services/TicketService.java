@@ -7,6 +7,8 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
+import com.koda.kodadesk.common.aspect.TrackExecutionTime;
+import com.koda.kodadesk.ticket.config.TicketProperties;
 import com.koda.kodadesk.ticket.dtos.CreateTicketRequest;
 import com.koda.kodadesk.ticket.dtos.UpdateTicketRequest;
 import com.koda.kodadesk.ticket.enums.TicketPriority;
@@ -23,14 +25,21 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class TicketService {
     private final TicketRepository repository;
-    private final int MAX_PAGE_SIZE = 100;
+    private final TicketProperties properties;
+    // private final int MAX_PAGE_SIZE = 100;
 
+    public Optional<Ticket> findByIdViaSelfInvocation(long id) {
+        return this.findById(id);
+    }
+
+    @TrackExecutionTime
     public Optional<Ticket> findById(long id) {
         validateId(id);
 
         return repository.findById(id);
     }
 
+    @TrackExecutionTime
     public TicketPage findPage(
             String search,
             String category,
@@ -44,7 +53,7 @@ public class TicketService {
             throw new InvalidTicketRequestException("Page index cannot be negative");
         }
 
-        if (size < 1 || size > MAX_PAGE_SIZE) {
+        if (size < 1 || size > properties.maxPageSize()) {
             throw new InvalidTicketRequestException("Page size must be between 1 and 100");
         }
 
@@ -60,6 +69,7 @@ public class TicketService {
         return new TicketPage(items, page, size, totalElements, totalPages);
     }
 
+    @TrackExecutionTime
     public Ticket create(CreateTicketRequest request) {
         String normalizedTitle = normalizedString(request.title());
 
@@ -67,6 +77,7 @@ public class TicketService {
                 LocalDateTime.now());
     }
 
+    @TrackExecutionTime
     public Optional<Ticket> update(
             long id, UpdateTicketRequest request) {
 
@@ -86,6 +97,7 @@ public class TicketService {
     }
 
     // Delete
+    @TrackExecutionTime
     public boolean deleteById(long id) {
         validateId(id);
         return repository.deleteById(id);

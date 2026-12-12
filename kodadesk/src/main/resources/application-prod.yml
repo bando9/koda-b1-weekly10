@@ -16,5 +16,9 @@ management:
     health:
       show-details: never
 
+kodadesk:
+  ticket:
+    max-page-size: ${TICKET_MAX_PAGE:50}
+
 scalar:
   enabled: false
