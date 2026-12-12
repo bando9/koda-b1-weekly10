@@ -16,7 +16,7 @@ public class ExecutionTimeAspect {
 
     private static final long SLOW_METHOD_THRESHOLD_MS = 5;
 
-    @Around("@annotation(com.koda.kodaticket.common.aspect.TrackExecutionTime)")
+    @Around("@annotation(com.koda.kodadesk.common.aspect.TrackExecutionTime)")
     public Object measure(ProceedingJoinPoint joinPoint) throws Throwable {
         long startTime = System.nanoTime();
         String methodName = joinPoint.getSignature().toShortString();

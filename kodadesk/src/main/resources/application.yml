@@ -43,5 +43,8 @@ kodadesk:
     root-directory: ${STORAGE_ROOT:./storage/tickets}
     max-file-size-bytes: ${STORAGE_MAX_FILE_SIZE_BYTES:5242880}
 
+  cors:
+    allowed-origins: []
+
 scalar:
   enabled: false

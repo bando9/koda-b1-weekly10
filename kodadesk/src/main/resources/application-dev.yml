@@ -17,6 +17,10 @@ kodadesk:
   ticket:
     max-page-size: 50
 
+  cors:
+    allowed-origins:
+      - http://localhost:5173
+
   export:
     enabled: true
 

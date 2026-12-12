@@ -4,15 +4,18 @@
 # Get all with pagination
 GET {{baseUrl}}/api/tickets
 Accept: application/json
+Origin: http://localhost:5173
 
 ### Get by ID
-GET {{baseUrl}}/api/tickets/8
+GET {{baseUrl}}/api/tickets/3
 Accept: application/json
+Origin: http://localhost:5173
 
 ### create
 POST {{baseUrl}}/api/tickets
 Accept: application/json
 Content-Type: application/json
+Origin: http://localhost:5173
 
 {
     "title": "ticket dummy 100",

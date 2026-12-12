@@ -1,6 +1,8 @@
 package com.koda.kodadesk.config;
 
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -13,11 +15,25 @@ import lombok.RequiredArgsConstructor;
 public class WebMvcConfiguration implements WebMvcConfigurer {
 
     private final HandlerLoggingInterceptor interceptor;
+    private final CorsProperties corsProperties;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(interceptor)
-                .addPathPatterns("/api/v1/**")
+                .addPathPatterns("/api/**")
                 .order(0);
+    }
+
+    @Override
+    public void addCorsMappings(CorsRegistry registry) {
+        String[] allowedOrigins = corsProperties.allowedOrigins().toArray(String[]::new);
+
+        registry.addMapping("/api/**")
+                .allowedOrigins(allowedOrigins)
+                .allowedMethods("GET", "HEAD", "POST", "PUT", "DELETE", "PATCH")
+                .allowedHeaders(HttpHeaders.ACCEPT, HttpHeaders.CONTENT_TYPE)
+                .exposedHeaders(HttpHeaders.CONTENT_DISPOSITION, HttpHeaders.LOCATION)
+                .allowCredentials(false)
+                .maxAge(600);
     }
 }
