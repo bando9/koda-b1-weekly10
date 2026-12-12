@@ -21,7 +21,6 @@ public class DevelopmentConfiguration {
     public ApplicationRunner developmentStartupLogger() {
         return args -> {
             log.info("Development environtment is active");
-
         };
     }
 

@@ -12,6 +12,10 @@ management:
           - info
           - metrics
           - loggers
+    endpoint:
+      health:
+        show-details: always
+        show-components: always
 
 kodadesk:
   ticket:

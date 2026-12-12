@@ -4,6 +4,9 @@
 ### Health
 GET {{baseUrl}}/actuator/health
 
+### health file storage
+GET {{baseUrl}}/actuator/health/fileStorage
+
 ### Info
 GET {{baseUrl}}/actuator/info
 
