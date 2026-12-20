@@ -3,7 +3,7 @@ package com.koda.kodadesk.category.models;
 import java.time.Instant;
 import java.util.Objects;
 
-import com.koda.kodadesk.supportTeam.models.SupportTeam;
+import com.koda.kodadesk.supportteam.models.SupportTeam;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

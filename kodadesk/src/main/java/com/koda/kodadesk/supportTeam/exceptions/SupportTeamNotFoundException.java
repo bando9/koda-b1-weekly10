@@ -1,4 +1,4 @@
-package com.koda.kodadesk.supportTeam.exceptions;
+package com.koda.kodadesk.supportteam.exceptions;
 
 public class SupportTeamNotFoundException extends RuntimeException {
     public SupportTeamNotFoundException(String message) {

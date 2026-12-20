@@ -5,7 +5,7 @@ import java.util.Objects;
 
 import com.koda.kodadesk.auth.models.User;
 import com.koda.kodadesk.category.models.Category;
-import com.koda.kodadesk.supportTeam.models.SupportTeam;
+import com.koda.kodadesk.supportteam.models.SupportTeam;
 import com.koda.kodadesk.ticket.enums.TicketPriority;
 import com.koda.kodadesk.ticket.enums.TicketStatus;
 import com.koda.kodadesk.ticket.enums.TicketType;

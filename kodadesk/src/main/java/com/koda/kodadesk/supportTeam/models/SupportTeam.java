@@ -1,4 +1,4 @@
-package com.koda.kodadesk.supportTeam.models;
+package com.koda.kodadesk.supportteam.models;
 
 import java.time.Instant;
 

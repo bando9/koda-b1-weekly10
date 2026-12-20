@@ -50,7 +50,7 @@ public class SecurityConfiguration {
                                                                 "/scalar/**",
                                                                 "/actuator/health")
                                                 .permitAll()
-                                                // TICKETs
+                                                // Ticket
                                                 .requestMatchers(HttpMethod.POST, "/api/tickets").hasRole("REQUESTER")
                                                 .requestMatchers(HttpMethod.GET,
                                                                 "/api/tickets",
@@ -65,7 +65,6 @@ public class SecurityConfiguration {
                                                                 "/api/categories",
                                                                 "/api/categories/{id:[0-9]+}")
                                                 .authenticated()
-
                                                 // Category
                                                 .requestMatchers(HttpMethod.POST, "/api/categories").hasRole("ADMIN")
                                                 .requestMatchers(HttpMethod.PUT, "/api/categories/{id:[0-9]+}")
@@ -76,6 +75,15 @@ public class SecurityConfiguration {
                                                 .hasRole("ADMIN")
                                                 .requestMatchers(HttpMethod.PATCH, "/api/tickets/{id:[0-9]+}/assign")
                                                 .hasAnyRole("SUPERVISOR", "ADMIN")
+                                                // Support Team
+                                                .requestMatchers(HttpMethod.GET,
+                                                                "/api/support-teams/**",
+                                                                "/api/support-team-members/**")
+                                                .authenticated()
+                                                .requestMatchers(
+                                                                "/api/support-teams/**",
+                                                                "/api/support-team-members/**")
+                                                .hasRole("ADMIN")
                                                 .anyRequest().denyAll())
                                 .exceptionHandling(errors -> errors
                                                 .authenticationEntryPoint(new BearerTokenAuthenticationEntryPoint()))

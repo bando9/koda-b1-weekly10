@@ -11,8 +11,8 @@ import com.koda.kodadesk.category.exceptions.CategoryNotFoundException;
 import com.koda.kodadesk.category.models.Category;
 import com.koda.kodadesk.category.repositories.CategoryRepository;
 import com.koda.kodadesk.common.aspect.TrackExecutionTime;
-import com.koda.kodadesk.supportTeam.models.SupportTeam;
-import com.koda.kodadesk.supportTeam.repositories.SupportTeamRepository;
+import com.koda.kodadesk.supportteam.models.SupportTeam;
+import com.koda.kodadesk.supportteam.repositories.SupportTeamRepository;
 
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
