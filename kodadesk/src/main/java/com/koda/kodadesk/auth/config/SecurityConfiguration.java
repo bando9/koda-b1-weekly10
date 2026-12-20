@@ -1,0 +1,72 @@
+package com.koda.kodadesk.auth.config;
+
+import static org.springframework.security.config.Customizer.withDefaults;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.web.SecurityFilterChain;
+
+import jakarta.servlet.DispatcherType;
+
+@EnableMethodSecurity
+@Configuration(proxyBeanMethods = false)
+public class SecurityConfiguration {
+        @Bean
+        JwtAuthenticationConverter roleConverter() {
+                var roles = new JwtGrantedAuthoritiesConverter();
+                roles.setAuthoritiesClaimName("roles");
+                roles.setAuthorityPrefix("ROLE_");
+
+                var converter = new JwtAuthenticationConverter();
+                converter.setJwtGrantedAuthoritiesConverter(roles);
+                return converter;
+        }
+
+        @Bean
+        SecurityFilterChain apiSecurity(HttpSecurity http, JwtAuthenticationConverter converter) throws Exception {
+                return http.cors(withDefaults())
+                                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**"))
+                                .sessionManagement(session -> session
+                                                .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                                .authorizeHttpRequests(rules -> rules
+                                                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                                                // Public auth endpoints
+                                                .requestMatchers(HttpMethod.POST,
+                                                                "/api/auth/register",
+                                                                "/api/auth/login")
+                                                .permitAll()
+                                                // Check current user
+                                                .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
+                                                // OpenAPI / scalar / health check
+                                                .requestMatchers(
+                                                                "/v3/api-docs/**",
+                                                                "/scalar/**",
+                                                                "/actuator/health")
+                                                .permitAll()
+                                                // create ticket (requester)
+                                                .requestMatchers(HttpMethod.POST, "/api/tickets").hasRole("REQUESTER")
+                                                // get tickets
+                                                .requestMatchers(HttpMethod.GET,
+                                                                "/api/tickets",
+                                                                "/api/tickets/summary",
+                                                                "/api/tickets/export/csv",
+                                                                "/api/tickets/{id:[0-9]+}",
+                                                                "/api/tickets/{id:[0-9]+}/comments",
+                                                                "/api/tickets/{id:[0-9]+}/attachments/**",
+                                                                "/api/tickets/{id:[0-9]+}/histories")
+                                                .authenticated()
+                                                .anyRequest().denyAll())
+                                .exceptionHandling(errors -> errors
+                                                .authenticationEntryPoint(new BearerTokenAuthenticationEntryPoint()))
+                                .oauth2ResourceServer(resource -> resource
+                                                .jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
+                                .build();
+        }
+}

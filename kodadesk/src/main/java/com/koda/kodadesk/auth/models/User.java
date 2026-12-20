@@ -82,7 +82,7 @@ public class User {
     private Set<Role> roles = new HashSet<>();
 
     public User(String username, String employeeNumber, String fullName, String email, String phone,
-            String passwordHash, boolean isActive, Role initialRole) {
+            String passwordHash, Role initialRole) {
         this.username = username;
         this.employeeNumber = employeeNumber;
         this.fullName = fullName;

@@ -1,0 +1,18 @@
+@baseUrl=http://localhost:9099/api/auth
+
+
+### login
+POST {{baseUrl}}/login
+Content-Type: application/json
+Accept: application/json
+
+{
+    "email": "test@test.test",
+    "password": "testtesttest"
+}
+
+
+### get Me
+GET {{baseUrl}}/me
+Accept: application/json
+Authorization: Bearer eyJraWQiOiJsVFJHRzRZazVIMlNLSEwyaGJ3a3RqaTVHLUpQS19sdkJJOTl5X0pRa0JjIiwidHlwIjoiSldUIiwiYWxnIjoiSFMyNTYifQ.eyJpc3MiOiJodHRwczovL2F1dGgua29kYWRlc2sudGVzdCIsInN1YiI6IjgiLCJhdWQiOiJrb2RhZGVzay1hcGkiLCJleHAiOjE3OTc3NTU2NDAsImlhdCI6MTc5Nzc1NDc0MCwicm9sZXMiOlsiUkVRVUVTVEVSIl19.fxFpzvsnGAi8egC7LiaDVgk0gxPAki5EyjnOKY-znLs

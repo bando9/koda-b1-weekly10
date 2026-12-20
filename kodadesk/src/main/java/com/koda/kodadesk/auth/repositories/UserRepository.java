@@ -9,14 +9,17 @@ import com.koda.kodadesk.auth.models.User;
 
 public interface UserRepository extends JpaRepository<User, Long> {
     @EntityGraph(attributePaths = { "roles" })
-    Optional<User> findWithRolesById(Long id);
+    Optional<User> findByEmailIgnoreCase(String email);
 
     @EntityGraph(attributePaths = { "roles" })
-    Optional<User> findWithRolesByUsername(String username);
+    Optional<User> findByUsernameIgnoreCase(String username);
 
-    boolean existsByUsername(String username);
+    @EntityGraph(attributePaths = { "roles" })
+    Optional<User> findByIdAndIsActiveTrue(Long id);
 
-    boolean existsByEmail(String email);
+    boolean existsByEmailIgnoreCase(String email);
 
-    boolean existsByEmployeeNumber(String employeeNumber);
+    boolean existsByUsernameIgnoreCase(String username);
+
+    boolean existsByEmployeeNumberIgnoreCase(String employeeNumber);
 }

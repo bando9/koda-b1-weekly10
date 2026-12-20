@@ -41,7 +41,7 @@ kodadesk:
 
 scalar:
   enabled: true
-  path: /api
+  path: /scalar
   page-title: KodaDesk API Documentation
   url: /v3/api-docs
   title: Helpdesk Management System API

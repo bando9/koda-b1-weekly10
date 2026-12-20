@@ -88,5 +88,11 @@ kodadesk:
   cors:
     allowed-origins: []
 
+  jwt:
+    issuer: "https://auth.kodadesk.test"
+    audience: "kodadesk-api"
+    ttl-minutes: ${JWT_TTL_MINUTES:15}
+    secret-base64: ${JWT_SECRET_BASE64}
+
 scalar:
   enabled: false
