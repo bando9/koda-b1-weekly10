@@ -3,17 +3,16 @@ package com.koda.kodadesk.ticket.atachments.models;
 import java.time.OffsetDateTime;
 import java.util.Objects;
 
-import org.springframework.data.annotation.Id;
-
+import com.koda.kodadesk.auth.models.User;
+import com.koda.kodadesk.ticket.comments.models.TicketComment;
 import com.koda.kodadesk.ticket.models.Ticket;
-import com.koda.kodadesk.ticketComment.models.TicketComment;
-import com.koda.kodadesk.user.models.User;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;

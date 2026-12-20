@@ -1,22 +1,33 @@
 package com.koda.kodadesk.ticket.services;
 
-import java.time.LocalDateTime;
-import java.util.Comparator;
-import java.util.List;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import com.koda.kodadesk.auth.enums.RoleCode;
+import com.koda.kodadesk.auth.models.User;
+import com.koda.kodadesk.category.exceptions.CategoryNotFoundException;
+import com.koda.kodadesk.category.models.Category;
+import com.koda.kodadesk.category.repositories.CategoryRepository;
 import com.koda.kodadesk.common.aspect.TrackExecutionTime;
-import com.koda.kodadesk.ticket.config.TicketProperties;
+import com.koda.kodadesk.supportTeamMember.enums.TeamMemberRole;
+import com.koda.kodadesk.supportTeamMember.models.SupportTeamMember;
+import com.koda.kodadesk.supportTeamMember.repositories.SupportTeamMemberRepository;
 import com.koda.kodadesk.ticket.dtos.CreateTicketRequest;
-import com.koda.kodadesk.ticket.dtos.UpdateTicketRequest;
-import com.koda.kodadesk.ticket.enums.TicketPriority;
 import com.koda.kodadesk.ticket.enums.TicketStatus;
+import com.koda.kodadesk.ticket.exceptions.AccessDeniedException;
 import com.koda.kodadesk.ticket.exceptions.InvalidTicketRequestException;
 import com.koda.kodadesk.ticket.exceptions.ResourceNotFoundException;
+import com.koda.kodadesk.ticket.histories.models.TicketHistory;
+import com.koda.kodadesk.ticket.histories.repositories.TicketHistoryRepository;
 import com.koda.kodadesk.ticket.models.Ticket;
-import com.koda.kodadesk.ticket.models.TicketPage;
 import com.koda.kodadesk.ticket.repositories.TicketRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -24,8 +35,12 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class TicketService {
-    private final TicketRepository repository;
-    private final TicketProperties properties;
+    private final TicketRepository ticketRepository;
+    private final CategoryRepository categoryRepository;
+    private final SupportTeamMemberRepository supportTeamMemberRepository;
+    private final TicketHistoryRepository ticketHistoryRepository;
+
+    // private final TicketProperties properties;
     // private final int MAX_PAGE_SIZE = 100;
 
     public Optional<Ticket> findByIdViaSelfInvocation(long id) {
@@ -33,124 +48,225 @@ public class TicketService {
     }
 
     @TrackExecutionTime
+    @Transactional(readOnly = true)
     public Optional<Ticket> findById(long id) {
         validateId(id);
 
-        return repository.findById(id);
+        return ticketRepository.findWithDetailsById(id);
     }
 
     @TrackExecutionTime
-    public TicketPage findPage(
-            String search,
-            String category,
-            TicketPriority priority,
-            TicketStatus status,
-            String sortBy,
-            String sortDir,
-            int page,
-            int size) {
-        if (page < 1) {
-            throw new InvalidTicketRequestException("Page index cannot be negative");
+    @Transactional
+    public Ticket create(CreateTicketRequest request, User requester) {
+
+        if (!requester.getIsActive()) {
+            throw new InvalidTicketRequestException("Inactive user cannot create a ticket");
         }
 
-        if (size < 1 || size > properties.maxPageSize()) {
-            throw new InvalidTicketRequestException("Page size must be between 1 and 100");
+        Category category = categoryRepository.findWithSupportTeamById(request.categoryId()).orElseThrow(
+                () -> new CategoryNotFoundException("category not found with ID: " + request.categoryId()));
+
+        if (!category.isActive() || !category.getSupportTeam().isActive()) {
+            throw new InvalidTicketRequestException("Cannot create ticket with inactive category or support team");
         }
 
-        List<Ticket> filteredAndSorted = findFiltered(search, category, priority, status, sortBy, sortDir);
+        String ticketNumber = generateUniqueTicketNumber();
 
-        long totalElements = filteredAndSorted.size();
-        int totalPages = totalElements == 0 ? 0 : (int) Math.ceil((double) totalElements / size);
+        Ticket ticket = new Ticket(
+                ticketNumber,
+                requester,
+                category,
+                normalizedString(request.title()),
+                normalizedString(request.description()),
+                request.ticketType(),
+                request.priority());
 
-        List<Ticket> items = filteredAndSorted.stream()
-                .skip((long) (page - 1) * size)
-                .limit(size)
-                .toList();
-        return new TicketPage(items, page, size, totalElements, totalPages);
+        Ticket saved = ticketRepository.save(ticket);
+
+        recordHistory(
+                saved,
+                requester,
+                "CREATED",
+                null,
+                Map.of(
+                        "status", saved.getStatus().name(),
+                        "supportTeam", saved.getSupportTeam().getCode(),
+                        "category", category.getCode()),
+                "Ticket created and automatically routed to " + saved.getSupportTeam().getName());
+
+        return saved;
     }
 
     @TrackExecutionTime
-    public Ticket create(CreateTicketRequest request) {
-        String normalizedTitle = normalizedString(request.title());
+    @Transactional
+    public Ticket assign(long id, long agentUserId, Long expectedVersion, User supervisor) {
+        Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
 
-        return repository.create(normalizedTitle, request.description(), request.priority(), TicketStatus.OPEN,
-                LocalDateTime.now());
-    }
+        boolean isTeamSupervisor = supervisor.hasRole(RoleCode.ADMIN)
+                || supportTeamMemberRepository.existsBySupportTeamIdAndUserIdAndMemberRoleAndIsActiveTrue(
+                        ticket.getSupportTeam().getId(),
+                        supervisor.getId(),
+                        TeamMemberRole.SUPERVISOR);
 
-    @TrackExecutionTime
-    public Optional<Ticket> update(
-            long id, UpdateTicketRequest request) {
-
-        validateId(id);
-
-        Ticket existing = repository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with ID" + id));
-
-        if (existing.status() == TicketStatus.CLOSED && request.status() == TicketStatus.OPEN) {
-            throw new InvalidTicketRequestException("Cannot reopen a closed ticket");
+        if (!isTeamSupervisor) {
+            throw new AccessDeniedException(
+                    "Supervisor does not belong to support team: " + ticket.getSupportTeam().getCode());
         }
 
-        Ticket replacement = new Ticket(existing.id(), existing.ticketNumber(), request.title(), request.description(),
-                request.information(), request.category(), request.priority(), request.status(), existing.createdAt());
+        SupportTeamMember agentMember = supportTeamMemberRepository
+                .findBySupportTeamIdAndUserIdAndIsActiveTrue(ticket.getSupportTeam().getId(), agentUserId)
+                .orElseThrow(
+                        () -> new InvalidTicketRequestException("Selected agent is not a member of this support team"));
 
-        return repository.update(replacement);
+        if (!agentMember.isAssignable()) {
+            throw new InvalidTicketRequestException("agent account or support team is inavtive");
+        }
+
+        String oldAssignee = ticket.getAssignee() != null ? ticket.getAssignee().getUsername() : null;
+
+        User agent = agentMember.getUser();
+
+        ticket.assignTo(agent);
+
+        recordHistory(
+                ticket,
+                supervisor, oldAssignee, null, null, oldAssignee);
+
+        return ticket;
+
     }
 
-    // Delete
+    @Transactional
     @TrackExecutionTime
-    public boolean deleteById(long id) {
-        validateId(id);
-        return repository.deleteById(id);
+    public Ticket startWorking(long id, Long expectedVersion, User agent) {
+        Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
+        validateAssignedAgent(ticket, agent);
+
+        TicketStatus oldStatus = ticket.getStatus();
+
+        ticket.startWorking();
+
+        recordHistory(
+                ticket,
+                agent,
+                "STARTED",
+                Map.of("status", oldStatus.name()),
+                Map.of("status", ticket.getStatus().name()),
+                "Agent started working on ticket");
+
+        return ticket;
     }
 
-    // *Helpers
-    public List<Ticket> findFiltered(
-            String search,
-            String category,
-            TicketPriority priority,
-            TicketStatus status,
-            String sortBy,
-            String sortDir) {
-        String keyword = (search == null || search.isBlank() ? null : search.strip().toLowerCase());
-        Comparator<Ticket> comparator = resolveComparator(sortBy, sortDir);
+    @TrackExecutionTime
+    @Transactional
+    public Ticket hold(long id, String pendingReason, Long expectedVersion, User agent) {
+        Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
+        validateAssignedAgent(ticket, agent);
 
-        return repository.findAll().stream()
-                .filter(t -> keyword == null
-                        || containtsIgnoreCase(t.ticketNumber(), keyword)
-                        || containtsIgnoreCase(t.title(), keyword)
-                        || containtsIgnoreCase(t.description(), keyword)
-                        || containtsIgnoreCase(t.information(), keyword))
-                .filter(t -> category == null || category.isBlank()
-                        || (t.category() != null && t.category().equalsIgnoreCase(category.strip())))
-                .filter(t -> priority == null || t.priority() == priority)
-                .filter(t -> status == null || t.status() == status)
-                .sorted(comparator)
-                .toList();
+        String normalizedReason = normalizedString(pendingReason);
+        if (normalizedReason == null || normalizedReason.isBlank()) {
+            throw new InvalidTicketRequestException("pending reason is required");
+        }
+
+        TicketStatus oldStatus = ticket.getStatus();
+        ticket.hold(normalizedReason);
+
+        recordHistory(
+                ticket,
+                agent,
+                "PENDING",
+                Map.of("status", oldStatus.name()),
+                Map.of("status", ticket.getStatus().name(), "pendingReason", normalizedReason),
+                "Ticket put on hold");
+
+        return ticket;
     }
 
-    private boolean containtsIgnoreCase(String value, String lowerKeyword) {
-        return value != null && value.toLowerCase().contains(lowerKeyword);
+    @TrackExecutionTime
+    @Transactional
+    public Ticket continueWorking(long id, Long expectedVersion, User agent) {
+        Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
+        validateAssignedAgent(ticket, agent);
+
+        TicketStatus oldStatus = ticket.getStatus();
+        ticket.continueWorking();
+
+        recordHistory(
+                ticket,
+                agent,
+                "CONTINUED",
+                Map.of("status", oldStatus.name()),
+                Map.of("status", ticket.getStatus().name()),
+                "Agent continued working on ticket");
+
+        return ticket;
     }
 
-    private Comparator<Ticket> resolveComparator(String sortBy, String sortDir) {
-        Comparator<Ticket> comparator = switch (sortBy) {
-            case "id" -> Comparator.comparing(Ticket::id);
-            case "ticketNumber" -> Comparator.comparing(Ticket::ticketNumber, String.CASE_INSENSITIVE_ORDER);
-            case "title" -> Comparator.comparing(Ticket::title, String.CASE_INSENSITIVE_ORDER);
-            case "category" -> Comparator.comparing(Ticket::category, String.CASE_INSENSITIVE_ORDER);
-            case "priority" -> Comparator.comparing(Ticket::priority);
-            case "status" -> Comparator.comparing(Ticket::status);
-            case "createdAt" -> Comparator.comparing(Ticket::createdAt);
-            default -> throw new InvalidTicketRequestException("Invalid sortBy field: " + sortBy);
+    @TrackExecutionTime
+    @Transactional
+    public Ticket resolve(long id, String resolutionSummary, Long expectedVersion, User agent) {
+        Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
 
-        };
+        String normalizedSummary = normalizedString(resolutionSummary);
+        if (normalizedSummary == null || normalizedSummary.isBlank()) {
+            throw new InvalidTicketRequestException("Resolution summary is required");
+        }
 
-        return switch (sortDir.toLowerCase()) {
-            case "asc" -> comparator;
-            case "desc" -> comparator.reversed();
-            default -> throw new InvalidTicketRequestException("invalid sortDir: must asc or desc");
-        };
+        TicketStatus oldStatus = ticket.getStatus();
+        ticket.resolve(normalizedSummary);
+
+        recordHistory(
+                ticket,
+                agent,
+                "RESOLVED",
+                Map.of("status", oldStatus.name()),
+                Map.of("status", ticket.getStatus().name(), "resolutionSummary", normalizedSummary),
+                "Ticket resolved by agent");
+
+        return ticket;
     }
+
+    @Transactional
+    @TrackExecutionTime
+    public Ticket reopen(long id, Long expectedVersion, User requester) {
+        Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
+        validateAssignedAgent(ticket, requester);
+
+        TicketStatus oldStatus = ticket.getStatus();
+        ticket.reopen();
+
+        recordHistory(
+                ticket,
+                requester,
+                "REOPENED",
+                Map.of("status", oldStatus.name()),
+                Map.of("status", ticket.getStatus().name()),
+                "Ticket reopened by requester");
+
+        return ticket;
+    }
+
+    @Transactional
+    @TrackExecutionTime
+    public Ticket confirmResolution(long id, Long expectedVersion, User requester) {
+        Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
+        validateAssignedAgent(ticket, requester);
+
+        TicketStatus oldStatus = ticket.getStatus();
+        ticket.confirmResolution();
+
+        recordHistory(
+                ticket,
+                requester,
+                "CLOSED",
+                Map.of("status", oldStatus.name()),
+                Map.of("status", ticket.getStatus().name()),
+                "Resolution confirmed and ticket closed by requester");
+
+        return ticket;
+    }
+
+    // *HELPER
 
     public void validateId(long id) {
         if (id <= 0) {
@@ -158,7 +274,44 @@ public class TicketService {
         }
     }
 
+    public void validateAssignedAgent(Ticket ticket, User agent) {
+
+    }
+
     public String normalizedString(String name) {
         return name == null ? null : name.strip();
+    }
+
+    private String generateUniqueTicketNumber() {
+        String datePart = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
+        String randomPart = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        return "TKT-" + datePart + "-" + randomPart;
+    }
+
+    private void recordHistory(
+            Ticket ticket,
+            User actor,
+            String action,
+            Map<String, Object> oldValues,
+            Map<String, Object> newValues,
+            String description) {
+        TicketHistory history = new TicketHistory(ticket, actor, action, oldValues, newValues, description);
+        ticketHistoryRepository.save(history);
+    }
+
+    private Ticket getManagedTicketForUpdate(long id, Long expectedVersion) {
+        validateId(id);
+
+        Ticket ticket = ticketRepository.findWithDetailsById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with ID: " + id));
+
+        if (expectedVersion == null) {
+            throw new InvalidTicketRequestException("Ticket version is required for concurrency control");
+        }
+        if (!Objects.equals(ticket.getVersion(), expectedVersion)) {
+            throw new ObjectOptimisticLockingFailureException(Ticket.class, id);
+        }
+
+        return ticket;
     }
 }

@@ -3,18 +3,29 @@ package com.koda.kodadesk.category.repositories;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+
 import com.koda.kodadesk.category.models.Category;
 
-public interface CategoryRepository {
-    List<Category> findAll();
+public interface CategoryRepository extends JpaRepository<Category, Long> {
+    Optional<Category> findByCode(String code);
 
-    Optional<Category> findById(long id);
+    boolean existsByCode(String code);
 
-    Category create(String name, String description);
+    @EntityGraph(attributePaths = { "supportTeam" })
+    List<Category> findAllByIsActiveTrue();
 
-    boolean insertIfAbsent(Category category);
+    @EntityGraph(attributePaths = { "supportTeam" })
+    Optional<Category> findWithSupportTeamById(Long id);
 
-    Optional<Category> update(Category category);
+    // List<Category> findAll();
 
-    boolean deleteById(long id);
+    // Category create(String name, String description);
+
+    // boolean insertIfAbsent(Category category);
+
+    // Optional<Category> update(Category category);
+
+    // boolean deleteById(long id);
 }

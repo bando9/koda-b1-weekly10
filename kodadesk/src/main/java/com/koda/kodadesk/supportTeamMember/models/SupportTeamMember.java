@@ -3,9 +3,9 @@ package com.koda.kodadesk.supportTeamMember.models;
 import java.time.Instant;
 import java.util.Objects;
 
+import com.koda.kodadesk.auth.models.User;
 import com.koda.kodadesk.supportTeam.models.SupportTeam;
 import com.koda.kodadesk.supportTeamMember.enums.TeamMemberRole;
-import com.koda.kodadesk.user.models.User;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -65,6 +65,7 @@ public class SupportTeamMember {
         this.supportTeam = Objects.requireNonNull(supportTeam, "support team is required");
         this.user = Objects.requireNonNull(user, "user is required");
         this.memberRole = Objects.requireNonNull(memberRole, "member role is required");
+        this.isActive = true;
     }
 
     @PrePersist

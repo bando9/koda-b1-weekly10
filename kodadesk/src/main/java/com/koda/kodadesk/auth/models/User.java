@@ -1,12 +1,12 @@
-package com.koda.kodadesk.user.models;
+package com.koda.kodadesk.auth.models;
 
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-import com.koda.kodadesk.role.enums.RoleCode;
-import com.koda.kodadesk.role.models.Role;
+import com.koda.kodadesk.auth.enums.RoleCode;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -20,6 +20,7 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AccessLevel;
@@ -41,7 +42,7 @@ public class User {
     @Column(name = "username", nullable = false, unique = true, length = 50)
     private String username;
 
-    @NotBlank(message = "employee number")
+    @NotBlank(message = "employee number is required")
     @Size(max = 30, message = "maximal 120 characters")
     @Column(name = "employee_number", nullable = false, unique = true, length = 30)
     private String employeeNumber;
@@ -52,6 +53,7 @@ public class User {
     private String fullName;
 
     @NotBlank(message = "email is required")
+    @Email
     @Size(max = 150)
     @Column(name = "email", nullable = false, unique = true, length = 150)
     private String email;
@@ -72,6 +74,7 @@ public class User {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Getter(AccessLevel.NONE)
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"), inverseJoinColumns = @JoinColumn(name = "role_id")
 
@@ -79,7 +82,7 @@ public class User {
     private Set<Role> roles = new HashSet<>();
 
     public User(String username, String employeeNumber, String fullName, String email, String phone,
-            String passwordHash, boolean isActive) {
+            String passwordHash, boolean isActive, Role initialRole) {
         this.username = username;
         this.employeeNumber = employeeNumber;
         this.fullName = fullName;
@@ -87,6 +90,9 @@ public class User {
         this.phone = phone;
         this.passwordHash = passwordHash;
         this.isActive = true;
+        if (initialRole != null) {
+            this.roles.add(initialRole);
+        }
     }
 
     @PrePersist
@@ -99,6 +105,25 @@ public class User {
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = Instant.now();
+    }
+
+    public List<String> roleCodes() {
+        return roles.stream()
+                .map(role -> role.getCode().name())
+                .sorted()
+                .toList();
+    }
+
+    public void assignRole(Role role) {
+        this.roles.add(Objects.requireNonNull(role, "Role cannot be null"));
+    }
+
+    public void revokeRole(Role role) {
+        this.roles.remove(role);
+    }
+
+    public boolean hasRole(RoleCode code) {
+        return this.roles.stream().anyMatch(role -> role.getCode() == code);
     }
 
     public void updateProfile(String fullName, String email, String phone) {
@@ -120,18 +145,6 @@ public class User {
 
     public void deactivate() {
         this.isActive = false;
-    }
-
-    public void assignRole(Role role) {
-        this.roles.add(Objects.requireNonNull(role, "Role cannot be null"));
-    }
-
-    public void remokeRole(Role role) {
-        this.roles.remove(role);
-    }
-
-    public boolean hasRole(RoleCode code) {
-        return this.roles.stream().anyMatch(role -> role.getCode() == code);
     }
 
 }

@@ -1,8 +1,8 @@
-package com.koda.kodadesk.role.models;
+package com.koda.kodadesk.auth.models;
 
 import java.time.Instant;
 
-import com.koda.kodadesk.role.enums.RoleCode;
+import com.koda.kodadesk.auth.enums.RoleCode;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
