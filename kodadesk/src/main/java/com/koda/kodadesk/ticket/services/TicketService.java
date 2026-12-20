@@ -9,6 +9,8 @@ import java.util.UUID;
 
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.koda.kodadesk.auth.enums.RoleCode;
@@ -81,7 +83,7 @@ public class TicketService {
                 request.ticketType(),
                 request.priority());
 
-        Ticket saved = ticketRepository.save(ticket);
+        Ticket saved = ticketRepository.saveAndFlush(ticket);
 
         recordHistory(
                 saved,
@@ -98,7 +100,8 @@ public class TicketService {
     }
 
     @TrackExecutionTime
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRED, isolation = Isolation.READ_COMMITTED)
+
     public Ticket assign(long id, long agentUserId, Long expectedVersion, User supervisor) {
         Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
 

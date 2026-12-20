@@ -1,11 +1,12 @@
 @baseUrl=http://localhost:9099
 @allowedOrigin = http://localhost:5173
 @disallowedOrigin = http://localhost:5555
-
+@token=eyJraWQiOiJsVFJHRzRZazVIMlNLSEwyaGJ3a3RqaTVHLUpQS19sdkJJOTl5X0pRa0JjIiwidHlwIjoiSldUIiwiYWxnIjoiSFMyNTYifQ.eyJpc3MiOiJodHRwczovL2F1dGgua29kYWRlc2sudGVzdCIsInN1YiI6IjgiLCJhdWQiOiJrb2RhZGVzay1hcGkiLCJleHAiOjE3OTc3NTc4NTAsImlhdCI6MTc5Nzc1Njk1MCwicm9sZXMiOlsiUkVRVUVTVEVSIl19.oahcbKuDec3cZZr3EH24lPAtbMgwfzwEMqlGB_yy-7w
 # Get all with pagination
 GET {{baseUrl}}/api/tickets
 Accept: application/json
 Origin: http://localhost:5173
+Authorization: Bearer {{token}}
 
 ### Get by ID
 GET {{baseUrl}}/api/tickets/3
@@ -16,15 +17,23 @@ Origin: http://localhost:5173
 POST {{baseUrl}}/api/tickets
 Accept: application/json
 Content-Type: application/json
-Origin: http://localhost:5173
+# Origin: http://localhost:5173
+Authorization: Bearer {{token}}
 
 {
-    "title": "ticket dummy 100",
-    "description": "desc dummy 100",
-    "information": "info 100",
-    "category": "example",
-    "priority": "LOW"
+  "categoryId": 1,
+  "title": "test",
+  "description": "test",
+  "ticketType": "INCIDENT",
+  "priority": "LOW"
 }
+# {
+#     "title": "ticket dummy 100",
+#     "description": "desc dummy 100",
+#     "information": "info 100",
+#     "category": "example",
+#     "priority": "LOW"
+# }
 
 ### update (by user)
 PUT {{baseUrl}}/api/tickets/2

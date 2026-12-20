@@ -50,9 +50,8 @@ public class SecurityConfiguration {
                                                                 "/scalar/**",
                                                                 "/actuator/health")
                                                 .permitAll()
-                                                // create ticket (requester)
+                                                // TICKETs
                                                 .requestMatchers(HttpMethod.POST, "/api/tickets").hasRole("REQUESTER")
-                                                // get tickets
                                                 .requestMatchers(HttpMethod.GET,
                                                                 "/api/tickets",
                                                                 "/api/tickets/summary",
@@ -62,6 +61,21 @@ public class SecurityConfiguration {
                                                                 "/api/tickets/{id:[0-9]+}/attachments/**",
                                                                 "/api/tickets/{id:[0-9]+}/histories")
                                                 .authenticated()
+                                                .requestMatchers(HttpMethod.GET,
+                                                                "/api/categories",
+                                                                "/api/categories/{id:[0-9]+}")
+                                                .authenticated()
+
+                                                // Category
+                                                .requestMatchers(HttpMethod.POST, "/api/categories").hasRole("ADMIN")
+                                                .requestMatchers(HttpMethod.PUT, "/api/categories/{id:[0-9]+}")
+                                                .hasRole("ADMIN")
+                                                .requestMatchers(HttpMethod.PATCH, "/api/categories/{id:[0-9]+}/**")
+                                                .hasRole("ADMIN")
+                                                .requestMatchers(HttpMethod.DELETE, "/api/categories/{id:[0-9]+}")
+                                                .hasRole("ADMIN")
+                                                .requestMatchers(HttpMethod.PATCH, "/api/tickets/{id:[0-9]+}/assign")
+                                                .hasAnyRole("SUPERVISOR", "ADMIN")
                                                 .anyRequest().denyAll())
                                 .exceptionHandling(errors -> errors
                                                 .authenticationEntryPoint(new BearerTokenAuthenticationEntryPoint()))

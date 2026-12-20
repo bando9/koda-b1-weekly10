@@ -19,7 +19,6 @@ public class OpenApiConfiguration {
                                                 .title("KodaDesk")
                                                 .description("KodaDesk Management, Helpdesk")
                                                 .version("v1"))
-                                // .addSecurityItem(new SecurityRequirement().addList(securitySchemeName))
                                 .components(new Components()
                                                 .addSecuritySchemes(securitySchemeName, new SecurityScheme()
                                                                 .name(securitySchemeName)

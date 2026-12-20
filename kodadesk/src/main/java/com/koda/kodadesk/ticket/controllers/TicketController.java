@@ -6,9 +6,6 @@ import java.time.Instant;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -23,7 +20,6 @@ import org.springframework.web.util.UriComponentsBuilder;
 import com.koda.kodadesk.auth.enums.RoleCode;
 import com.koda.kodadesk.auth.models.User;
 import com.koda.kodadesk.auth.security.CurrentUserProvider;
-import com.koda.kodadesk.common.aspect.TrackExecutionTime;
 import com.koda.kodadesk.ticket.dtos.AssignTicketRequest;
 import com.koda.kodadesk.ticket.dtos.CreateTicketRequest;
 import com.koda.kodadesk.ticket.dtos.PageResponse;
@@ -98,7 +94,6 @@ public class TicketController {
     // create
     @PostMapping
     @PreAuthorize("hasRole('REQUESTER')")
-    @TrackExecutionTime
     @Operation(summary = "Create a new ticket")
     public ResponseEntity<TicketResponse> create(
             @Valid @RequestBody CreateTicketRequest request) {
@@ -116,9 +111,7 @@ public class TicketController {
     // assign
     @PatchMapping("/{id}/assign")
     @Operation(summary = "Assign or reassign ticket to an active agent in the support team")
-    @TrackExecutionTime
     @PreAuthorize("hasAnyRole('SUPERVISOR', 'ADMIN')")
-    @Transactional(propagation = Propagation.REQUIRED, isolation = Isolation.READ_COMMITTED)
     public ResponseEntity<TicketResponse> assignTicket(
             @PathVariable @Positive long id,
             @Valid @RequestBody AssignTicketRequest request) {

@@ -19,6 +19,8 @@ import com.koda.kodadesk.auth.services.AccountService;
 import com.koda.kodadesk.auth.services.AuthService;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
@@ -31,14 +33,14 @@ public class AuthController {
     private final AccountService accountService;
 
     @PostMapping("/register")
-    // @SecurityRequirements
+    @SecurityRequirements
     @Operation(summary = "Register User")
     public UserResponse register(@RequestBody RegisterRequest request) {
         return auth.register(request);
     }
 
     @PostMapping("/login")
-    // @SecurityRequirements
+    @SecurityRequirements
     @Operation(summary = "Login User")
     public TokenResponse login(@RequestBody LoginRequest request) {
         return auth.login(request);
@@ -46,6 +48,7 @@ public class AuthController {
 
     @GetMapping("/me")
     @Operation(summary = "Current User")
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<UserResponse> me(@AuthenticationPrincipal Jwt jwt) {
         long id = Long.parseLong(jwt.getSubject());
 
