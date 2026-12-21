@@ -1,6 +1,6 @@
 package com.koda.kodadesk.ticket.histories.models;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 
@@ -65,7 +65,7 @@ public class TicketHistory {
     private String description;
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    private OffsetDateTime createdAt;
+    private Instant createdAt;
 
     public TicketHistory(
             Ticket ticket,
@@ -84,6 +84,6 @@ public class TicketHistory {
 
     @PrePersist
     protected void onCreate() {
-        this.createdAt = OffsetDateTime.now();
+        this.createdAt = Instant.now();
     }
 }
