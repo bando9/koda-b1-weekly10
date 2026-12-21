@@ -23,6 +23,17 @@ public interface SupportTeamMemberRepository extends JpaRepository<SupportTeamMe
 
         boolean existsBySupportTeamIdAndUserId(Long teamId, Long userId);
 
+        @Query("""
+                        SELECT m.supportTeam.id
+                        FROM SupportTeamMember m
+                        WHERE m.user.id = :userId
+                          AND m.memberRole = :role
+                          AND m.isActive = true
+                        """)
+        List<Long> findActiveTeamIdsByUserIdAndRole(
+                        @Param("userId") Long userId,
+                        @Param("role") TeamMemberRole role);
+
         // ==========
 
         Optional<SupportTeamMember> findBySupportTeamIdAndUserIdAndIsActiveTrue(Long supportTeamId, Long userId);

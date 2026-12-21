@@ -4,5 +4,5 @@ import com.koda.kodadesk.ticket.enums.TicketStatus;
 
 public record TicketStatusSummaryResponse(
         TicketStatus status,
-        Long total) {
+        Long count) {
 }

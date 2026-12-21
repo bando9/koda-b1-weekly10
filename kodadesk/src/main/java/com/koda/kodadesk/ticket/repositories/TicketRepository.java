@@ -1,6 +1,7 @@
 package com.koda.kodadesk.ticket.repositories;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,6 +12,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.koda.kodadesk.ticket.dtos.TicketStatusSummaryResponse;
 import com.koda.kodadesk.ticket.dtos.TicketSummaryResponse;
 import com.koda.kodadesk.ticket.enums.TicketPriority;
 import com.koda.kodadesk.ticket.enums.TicketStatus;
@@ -94,48 +96,28 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
             """)
     Page<TicketSummaryResponse> findCatalogProjection(Pageable pageable);
 
-    // @EntityGraph(attributePaths = { "requester", "category", "supportTeam",
-    // "assignee" })
-    // Optional<Ticket> findWithDetailsByTicketNumber(String ticketNumber);
+    @Query("""
+            SELECT new com.koda.kodadesk.ticket.dtos.TicketStatusSummaryResponse(
+                t.status,
+                COUNT(t)
+            )
+            FROM Ticket t
+            LEFT JOIN t.supportTeam st
+            LEFT JOIN t.requester r
+            LEFT JOIN t.assignee a
+            WHERE (
+                :isAdmin = true
+                OR (:scopeRequesterId IS NOT NULL AND r.id = :scopeRequesterId)
+                OR (:scopeAssigneeId IS NOT NULL AND a.id = :scopeAssigneeId)
+                OR (:hasTeamScope = true AND st.id IN :scopeTeamIds)
+            )
+            GROUP BY t.status
+            """)
+    List<TicketStatusSummaryResponse> summarizeByStatus(
+            @Param("isAdmin") boolean isAdmin,
+            @Param("scopeRequesterId") Long scopeRequesterId,
+            @Param("scopeAssigneeId") Long scopeAssigneeId,
+            @Param("hasTeamScope") boolean hasTeamScope,
+            @Param("scopeTeamIds") Collection<Long> scopeTeamIds);
 
-    // boolean existsByCategoryId(Long categoryId);
-
-    // boolean existsBySupportTeamId(Long supportTeamId);
-
-    // boolean existsByRequesterIdOrAssigneeId(Long requesterId, Long assigneeId);
-
-    // @Query("""
-    // SELECT new com.koda.kodaticket.ticket.dtos.TicketStatusSummaryResponse(
-    // t.status,
-    // COUNT(t)
-    // )
-    // FROM Ticket t
-    // WHERE (:requesterId IS NULL OR t.requester.id = :requesterId)
-    // AND (:assigneeId IS NULL OR t.assignee.id = :assigneeId)
-    // AND (:supportTeamIds IS NULL OR t.supportTeam.id IN :supportTeamIds)
-    // GROUP BY t.status
-    // """)
-    // List<TicketStatusSummaryResponse> countTicketsByStatus(
-    // @Param("requesterId") Long requesterId,
-    // @Param("assigneeId") Long assigneeId,
-    // @Param("supportTeamIds") List<Long> supportTeamIds
-
-    // );
-    // ======================================================================
-
-    // List<Ticket> findAll();
-
-    // Optional<Ticket> findById(long id);
-
-    // List<Ticket> findAfter(long afterId, int limit);
-
-    // Ticket create(String title, String description, TicketPriority priority,
-    // TicketStatus status,
-    // LocalDateTime createdAt);
-
-    // boolean insertIfAbsent(Ticket ticket);
-
-    // Optional<Ticket> update(Ticket ticket);
-
-    // boolean deleteById(long id);
 }

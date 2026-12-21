@@ -28,6 +28,7 @@ import com.koda.kodadesk.ticket.dtos.PageResponse;
 import com.koda.kodadesk.ticket.dtos.ResolveTicketRequest;
 import com.koda.kodadesk.ticket.dtos.TicketActionRequest;
 import com.koda.kodadesk.ticket.dtos.TicketResponse;
+import com.koda.kodadesk.ticket.dtos.TicketSummary;
 import com.koda.kodadesk.ticket.dtos.TicketSummaryResponse;
 import com.koda.kodadesk.ticket.enums.TicketPriority;
 import com.koda.kodadesk.ticket.enums.TicketStatus;
@@ -201,5 +202,12 @@ public class TicketController {
         User actor = currentUserProvider.requireAnyRole(RoleCode.REQUESTER, RoleCode.SUPERVISOR, RoleCode.ADMIN);
         Ticket updated = ticketService.cancel(id, request.reason(), request.version(), actor);
         return ResponseEntity.ok(TicketResponse.from(updated));
+    }
+
+    @GetMapping("/summary")
+    @Operation(summary = "Get ticket count summary grouped by status based on user scope")
+    public ResponseEntity<TicketSummary> summary() {
+        User currentUser = currentUserProvider.getCurrentUser();
+        return ResponseEntity.ok(ticketQueryService.getSummary(currentUser));
     }
 }

@@ -1,0 +1,544 @@
+### KodaDesk Weekly 10 - Full E2E Test (Mulai dari Hanya Akun ADMIN)
+@baseUrl = http://localhost:9099
+
+# Akun ADMIN yang sudah ada
+@adminEmail = test1@test1.test1
+@adminPassword = test1test1test1
+
+# Kredensial akun baru yang akan di-register
+@defaultPassword = Password123!
+
+@agentTeam1Email = agent.team1@kodadesk.local
+@agentTeam2Email = agent.team2@kodadesk.local
+@agentTeam3Email = agent.team3@kodadesk.local
+@requesterAEmail = requester.a@kodadesk.local
+@requesterBEmail = requester.b@kodadesk.local
+
+# ID Master Data (sesuaikan jika ID di DB berbeda)
+@team1Id = 1
+@team2Id = 2
+@team3Id = 3
+@categoryTeam1Id = 1
+
+
+# ============================================================
+# 1. LOGIN ADMIN & CEK MASTER DATA
+# ============================================================
+
+### 1.1 Login ADMIN
+# @name loginAdmin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+###
+@adminToken = {{loginAdmin.response.body.accessToken}}
+
+### 1.2 Cek Support Teams (pastikan ID 1, 2, 3 ada)
+GET {{baseUrl}}/api/support-teams
+Authorization: Bearer {{adminToken}}
+
+### 1.3 Cek Categories (pastikan @categoryTeam1Id mengarah ke Support Team 1)
+GET {{baseUrl}}/api/categories
+Authorization: Bearer {{adminToken}}
+
+
+# ============================================================
+# 2. REGISTER AKUN BARU (DEFAULT ROLE: REQUESTER)
+# ============================================================
+
+### 2.1 Register calon AGENT Team 1
+# @name registerAgent1
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "agent_team1",
+  "email": "{{agentTeam1Email}}",
+  "password": "{{defaultPassword}}",
+  "fullName": "Agent Support Team 1",
+  "employeeNumber": "EMP-101"
+}
+
+###
+@agent1UserId = {{registerAgent1.response.body.id}}
+
+### 2.2 Register calon AGENT Team 2
+# @name registerAgent2
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "agent_team2",
+  "email": "{{agentTeam2Email}}",
+  "password": "{{defaultPassword}}",
+  "fullName": "Agent Support Team 2",
+  "employeeNumber": "EMP-102"
+}
+
+###
+@agent2UserId = {{registerAgent2.response.body.id}}
+
+### 2.3 Register calon AGENT Team 3
+# @name registerAgent3
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "agent_team3",
+  "email": "{{agentTeam3Email}}",
+  "password": "{{defaultPassword}}",
+  "fullName": "Agent Support Team 3",
+  "employeeNumber": "EMP-103"
+}
+
+###
+@agent3UserId = {{registerAgent3.response.body.id}}
+
+### 2.4 Register REQUESTER A (Pemilik Tiket)
+# @name registerRequesterA
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "requester_a",
+  "email": "{{requesterAEmail}}",
+  "password": "{{defaultPassword}}",
+  "fullName": "Requester Utama",
+  "employeeNumber": "EMP-201"
+}
+
+###
+@requesterAUserId = {{registerRequesterA.response.body.id}}
+
+### 2.5 Register REQUESTER B (User Lain untuk Uji Ownership 403)
+# @name registerRequesterB
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "requester_b",
+  "email": "{{requesterBEmail}}",
+  "password": "{{defaultPassword}}",
+  "fullName": "Requester Lain",
+  "employeeNumber": "EMP-202"
+}
+
+
+# ============================================================
+# 3. ADMIN: ASSIGN ROLE AGENT & MASUKKAN KE SUPPORT TEAM 1-3
+# ============================================================
+
+### 3.1 Assign role AGENT ke User Agent 1
+POST {{baseUrl}}/api/users/{{agent1UserId}}/roles
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "roleCode": "AGENT"
+}
+
+### 3.2 Assign role AGENT ke User Agent 2
+POST {{baseUrl}}/api/users/{{agent2UserId}}/roles
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "roleCode": "AGENT"
+}
+
+### 3.3 Assign role AGENT ke User Agent 3
+POST {{baseUrl}}/api/users/{{agent3UserId}}/roles
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "roleCode": "AGENT"
+}
+
+### 3.4 Masukkan Agent 1 ke Support Team 1
+POST {{baseUrl}}/api/support-team-members
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "supportTeamId": {{team1Id}},
+  "userId": {{agent1UserId}},
+  "memberRole": "AGENT"
+}
+
+### 3.5 Masukkan Agent 2 ke Support Team 2
+POST {{baseUrl}}/api/support-team-members
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "supportTeamId": {{team2Id}},
+  "userId": {{agent2UserId}},
+  "memberRole": "AGENT"
+}
+
+### 3.6 Masukkan Agent 3 ke Support Team 3
+POST {{baseUrl}}/api/support-team-members
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "supportTeamId": {{team3Id}},
+  "userId": {{agent3UserId}},
+  "memberRole": "AGENT"
+}
+
+
+# ============================================================
+# 4. LOGIN SEMUA AKUN (AGAR JWT MEMBAWA ROLE TERBARU)
+# ============================================================
+
+### 4.1 Login AGENT Team 1
+# @name loginAgent1
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{agentTeam1Email}}",
+  "password": "{{defaultPassword}}"
+}
+
+###
+@agent1Token = {{loginAgent1.response.body.accessToken}}
+
+### 4.2 Login AGENT Team 2
+# @name loginAgent2
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{agentTeam2Email}}",
+  "password": "{{defaultPassword}}"
+}
+
+###
+@agent2Token = {{loginAgent2.response.body.accessToken}}
+
+### 4.3 Login AGENT Team 3
+# @name loginAgent3
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{agentTeam3Email}}",
+  "password": "{{defaultPassword}}"
+}
+
+###
+@agent3Token = {{loginAgent3.response.body.accessToken}}
+
+### 4.4 Login REQUESTER A
+# @name loginRequesterA
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{requesterAEmail}}",
+  "password": "{{defaultPassword}}"
+}
+
+###
+@requesterAToken = {{loginRequesterA.response.body.accessToken}}
+
+### 4.5 Login REQUESTER B
+# @name loginRequesterB
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{requesterBEmail}}",
+  "password": "{{defaultPassword}}"
+}
+
+###
+@requesterBToken = {{loginRequesterB.response.body.accessToken}}
+
+
+# ============================================================
+# 5. AUTHENTICATION (401) & ADMIN RBAC (403) TESTS
+# ============================================================
+
+### 5.1 [NEGATIVE] 401 - Tanpa Token
+GET {{baseUrl}}/api/auth/me
+
+### 5.2 [NEGATIVE] 401 - Token Invalid
+GET {{baseUrl}}/api/tickets
+Authorization: Bearer invalid.token.here
+
+### 5.3 [NEGATIVE] 401 - Password Salah
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "WrongPassword!"
+}
+
+### 5.4 [POSITIVE] ADMIN - List Users
+GET {{baseUrl}}/api/users
+Authorization: Bearer {{adminToken}}
+
+### 5.5 [NEGATIVE] 403 - REQUESTER akses /api/users
+GET {{baseUrl}}/api/users
+Authorization: Bearer {{requesterAToken}}
+
+### 5.6 [NEGATIVE] 403 - AGENT create Category
+POST {{baseUrl}}/api/categories
+Authorization: Bearer {{agent1Token}}
+Content-Type: application/json
+
+{
+  "code": "HACK",
+  "name": "Unauthorized Category",
+  "supportTeamId": {{team1Id}}
+}
+
+### 5.7 [NEGATIVE] 403 - REQUESTER add Support Team Member
+POST {{baseUrl}}/api/support-team-members
+Authorization: Bearer {{requesterAToken}}
+Content-Type: application/json
+
+{
+  "supportTeamId": {{team1Id}},
+  "userId": {{agent1UserId}},
+  "memberRole": "AGENT"
+}
+
+
+# ============================================================
+# 6. CREATE TICKET & REQUESTER OWNERSHIP TESTS
+# ============================================================
+
+### 6.1 [POSITIVE] REQUESTER A - Create Ticket (Category Team 1)
+# @name createTicket
+POST {{baseUrl}}/api/tickets
+Authorization: Bearer {{requesterAToken}}
+Content-Type: application/json
+
+{
+  "title": "Printer kantor tidak bisa mencetak",
+  "description": "Lampu indikator berkedip merah sejak pagi.",
+  "categoryId": {{categoryTeam1Id}},
+  "ticketType": "INCIDENT",
+  "priority": "HIGH"
+}
+
+###
+@ticketId = {{createTicket.response.body.id}}
+
+### 6.2 [NEGATIVE] 403/404 - REQUESTER B akses tiket milik REQUESTER A
+GET {{baseUrl}}/api/tickets/{{ticketId}}
+Authorization: Bearer {{requesterBToken}}
+
+### 6.3 [NEGATIVE] 403 - REQUESTER B cancel tiket milik REQUESTER A
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/cancel
+Authorization: Bearer {{requesterBToken}}
+Content-Type: application/json
+
+{
+  "version": 0,
+  "reason": "Mencoba cancel tiket orang lain"
+}
+
+### 6.4 [NEGATIVE] 403 - REQUESTER B lihat comments tiket REQUESTER A
+GET {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{requesterBToken}}
+
+### 6.5 [NEGATIVE] 403 - REQUESTER A buat internal note
+POST {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{requesterAToken}}
+Content-Type: application/json
+
+{
+  "body": "Saya coba buat internal note",
+  "isInternal": true
+}
+
+
+# ============================================================
+# 7. ASSIGN TICKET (ADMIN SEBAGAI ASSIGNER & TEAM MEMBERSHIP)
+# ============================================================
+
+### 7.1 [NEGATIVE] 400 - Assign ke AGENT Team 2 (bukan member Team 1)
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/assign
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "agentUserId": {{agent2UserId}},
+  "version": 0
+}
+
+### 7.2 [NEGATIVE] 403 - AGENT mencoba assign tiket
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/assign
+Authorization: Bearer {{agent1Token}}
+Content-Type: application/json
+
+{
+  "agentUserId": {{agent1UserId}},
+  "version": 0
+}
+
+### 7.3 [POSITIVE] ADMIN - Assign tiket ke AGENT Team 1 (version 0 -> 1)
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/assign
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "agentUserId": {{agent1UserId}},
+  "version": 0
+}
+
+
+# ============================================================
+# 8. AGENT WORKFLOW (START -> HOLD -> CONTINUE -> RESOLVE)
+# ============================================================
+
+### 8.1 [NEGATIVE] 403 - AGENT Team 2 (bukan assignee) start tiket
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/start
+Authorization: Bearer {{agent2Token}}
+Content-Type: application/json
+
+{
+  "version": 1
+}
+
+### 8.2 [POSITIVE] AGENT 1 - Start working (OPEN -> IN_PROGRESS, version 1 -> 2)
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/start
+Authorization: Bearer {{agent1Token}}
+Content-Type: application/json
+
+{
+  "version": 0
+}
+
+### 8.3 [NEGATIVE] 409 - Optimistic Locking (kirim version lama)
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/hold
+Authorization: Bearer {{agent1Token}}
+Content-Type: application/json
+
+{
+  "version": 0,
+  "reason": "Testing stale version conflict"
+}
+
+### 8.4 [POSITIVE] AGENT 1 - Hold tiket (IN_PROGRESS -> PENDING, version 2 -> 3)
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/hold
+Authorization: Bearer {{agent1Token}}
+Content-Type: application/json
+
+{
+  "version": 2,
+  "reason": "Menunggu suku cadang dari gudang"
+}
+
+### 8.5 [POSITIVE] AGENT 1 - Continue tiket (PENDING -> IN_PROGRESS, version 3 -> 4)
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/continue
+Authorization: Bearer {{agent1Token}}
+Content-Type: application/json
+
+{
+  "version": 3
+}
+
+### 8.6 [POSITIVE] AGENT 1 - Buat internal note
+POST {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{agent1Token}}
+Content-Type: application/json
+
+{
+  "body": "Catatan internal: toner hampir habis, cek gudang.",
+  "isInternal": true
+}
+
+### 8.7 [POSITIVE] REQUESTER A - Lihat comments (internal note TIDAK boleh muncul)
+GET {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{requesterAToken}}
+
+### 8.8 [POSITIVE] AGENT 1 - Lihat comments (internal note HARUS muncul)
+GET {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{agent1Token}}
+
+### 8.9 [NEGATIVE] 403 - AGENT Team 3 resolve tiket yang bukan tugasnya
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/resolve
+Authorization: Bearer {{agent3Token}}
+Content-Type: application/json
+
+{
+  "version": 4,
+  "resolutionSummary": "Unauthorized resolve"
+}
+
+### 8.10 [POSITIVE] AGENT 1 - Resolve tiket (IN_PROGRESS -> RESOLVED, version 4 -> 5)
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/resolve
+Authorization: Bearer {{agent1Token}}
+Content-Type: application/json
+
+{
+  "version": 4,
+  "resolutionSummary": "Sudah diganti kabel power dan dites cetak."
+}
+
+
+# ============================================================
+# 9. REQUESTER CONFIRM, HISTORIES & CANCEL SCENARIO
+# ============================================================
+
+### 9.1 [NEGATIVE] 403 - REQUESTER B confirm tiket milik REQUESTER A
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/confirm
+Authorization: Bearer {{requesterBToken}}
+Content-Type: application/json
+
+{
+  "version": 5
+}
+
+### 9.2 [POSITIVE] REQUESTER A - Confirm resolution (RESOLVED -> CLOSED, version 5 -> 6)
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/confirm
+Authorization: Bearer {{requesterAToken}}
+Content-Type: application/json
+
+{
+  "version": 5
+}
+
+### 9.3 [POSITIVE] REQUESTER A - Lihat audit trail histories
+GET {{baseUrl}}/api/tickets/{{ticketId}}/histories
+Authorization: Bearer {{requesterAToken}}
+
+### 9.4 [POSITIVE] REQUESTER A - Create tiket kedua untuk skenario Cancel
+# @name createTicketToCancel
+POST {{baseUrl}}/api/tickets
+Authorization: Bearer {{requesterAToken}}
+Content-Type: application/json
+
+{
+  "title": "Salah buat tiket",
+  "description": "Akan langsung dibatalkan oleh requester.",
+  "categoryId": {{categoryTeam1Id}},
+  "ticketType": "REQUEST",
+  "priority": "LOW"
+}
+
+###
+@cancelTicketId = {{createTicketToCancel.response.body.id}}
+
+### 9.5 [POSITIVE] REQUESTER A - Cancel tiket OPEN miliknya
+PATCH {{baseUrl}}/api/tickets/{{cancelTicketId}}/cancel
+Authorization: Bearer {{requesterAToken}}
+Content-Type: application/json
+
+{
+  "version": 0,
+  "reason": "Masalah sudah teratasi sendiri"
+}
