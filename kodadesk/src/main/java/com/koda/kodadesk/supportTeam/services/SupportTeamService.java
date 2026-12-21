@@ -89,7 +89,7 @@ public class SupportTeamService {
     // *helper
     public SupportTeam getEntity(long id) {
         return supportTeamRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("support team not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Support team not found with id: " + id));
     }
 
 }

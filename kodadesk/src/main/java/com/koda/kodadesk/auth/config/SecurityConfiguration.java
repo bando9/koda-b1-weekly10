@@ -75,7 +75,7 @@ public class SecurityConfiguration {
                                                 .hasRole("ADMIN")
                                                 .requestMatchers(HttpMethod.PATCH, "/api/tickets/{id:[0-9]+}/assign")
                                                 .hasAnyRole("SUPERVISOR", "ADMIN")
-                                                // Support Team
+                                                // Support Team & support team members
                                                 .requestMatchers(HttpMethod.GET,
                                                                 "/api/support-teams/**",
                                                                 "/api/support-team-members/**")

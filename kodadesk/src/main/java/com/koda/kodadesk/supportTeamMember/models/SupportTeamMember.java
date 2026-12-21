@@ -1,11 +1,11 @@
-package com.koda.kodadesk.supportTeamMember.models;
+package com.koda.kodadesk.supportteammember.models;
 
 import java.time.Instant;
 import java.util.Objects;
 
 import com.koda.kodadesk.auth.models.User;
-import com.koda.kodadesk.supportTeamMember.enums.TeamMemberRole;
 import com.koda.kodadesk.supportteam.models.SupportTeam;
+import com.koda.kodadesk.supportteammember.enums.TeamMemberRole;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

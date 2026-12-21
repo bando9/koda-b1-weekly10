@@ -1,4 +1,4 @@
-package com.koda.kodadesk.supportTeamMember.enums;
+package com.koda.kodadesk.supportteammember.enums;
 
 public enum TeamMemberRole {
     AGENT,
