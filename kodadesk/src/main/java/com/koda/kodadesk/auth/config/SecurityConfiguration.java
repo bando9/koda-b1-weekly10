@@ -69,6 +69,12 @@ public class SecurityConfiguration {
                                                 .hasRole("REQUESTER")
                                                 .requestMatchers(HttpMethod.PATCH, "/api/tickets/{id:[0-9]+}/cancel")
                                                 .hasAnyRole("REQUESTER", "SUPERVISOR", "ADMIN")
+                                                // Tickets: comment, histories
+                                                .requestMatchers(
+                                                                "/api/tickets/{ticketId:[0-9]+}/comments/**",
+                                                                "/api/tickets/{ticketId:[0-9]+}/histories/**",
+                                                                "/api/tickets/{ticketId:[0-9]+}/attachments/**")
+                                                .authenticated()
                                                 // Category
                                                 .requestMatchers(HttpMethod.POST, "/api/categories").hasRole("ADMIN")
                                                 .requestMatchers(HttpMethod.PUT, "/api/categories/{id:[0-9]+}")

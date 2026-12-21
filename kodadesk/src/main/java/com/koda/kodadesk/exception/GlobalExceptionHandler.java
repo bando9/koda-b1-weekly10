@@ -1,133 +1,251 @@
 package com.koda.kodadesk.exception;
 
 import java.io.UncheckedIOException;
+import java.net.URI;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
+import com.koda.kodadesk.category.exceptions.CategoryNotFoundException;
 import com.koda.kodadesk.common.filter.CorrelationIdFilter;
 import com.koda.kodadesk.storage.exceptions.AttachmentException;
+import com.koda.kodadesk.ticket.exceptions.AccessDeniedException;
 import com.koda.kodadesk.ticket.exceptions.InvalidTicketRequestException;
 import com.koda.kodadesk.ticket.exceptions.ResourceNotFoundException;
 import com.koda.kodadesk.ticket.exceptions.TicketRuleViolationException;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-        private static final Logger log = LoggerFactory.getLogger(
-                        GlobalExceptionHandler.class);
+        private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-        // ATTACHMENT VALIDATION
         @ExceptionHandler(AttachmentException.class)
         public ResponseEntity<ProblemDetail> handleAttachment(
-                        AttachmentException e) {
-
-                return problem(
-                                e.getStatus(),
-                                e.getMessage());
+                        AttachmentException ex,
+                        HttpServletRequest request) {
+                return build(ex.getStatus(), "Attachment Error", ex.getMessage(), request);
         }
 
-        // TICKET NOT FOUND
-        @ExceptionHandler(ResourceNotFoundException.class)
-        public ResponseEntity<ProblemDetail> handleNotFound(
-                        ResourceNotFoundException e) {
-
-                return problem(
-                                HttpStatus.NOT_FOUND,
-                                e.getMessage());
-        }
-
-        // INVALID TICKET REQUEST
-        @ExceptionHandler(InvalidTicketRequestException.class)
-        public ResponseEntity<ProblemDetail> handleInvalidRequest(
-                        InvalidTicketRequestException e) {
-
-                return problem(
-                                HttpStatus.BAD_REQUEST,
-                                e.getMessage());
-        }
-
-        // BUSINESS RULE VIOLATION
-        @ExceptionHandler(TicketRuleViolationException.class)
-        public ResponseEntity<ProblemDetail> handleBusinessRule(
-                        TicketRuleViolationException e) {
-
-                return problem(
-                                HttpStatus.valueOf(422),
-                                e.getMessage());
-        }
-
-        // MAXIMUM UPLOAD SIZE
         @ExceptionHandler(MaxUploadSizeExceededException.class)
         public ResponseEntity<ProblemDetail> handleUploadSize(
-                        MaxUploadSizeExceededException e) {
-
-                return problem(
+                        MaxUploadSizeExceededException ex,
+                        HttpServletRequest request) {
+                return build(
                                 HttpStatus.CONTENT_TOO_LARGE,
-                                "Upload exceeds the allowed size");
+                                "Payload Too Large",
+                                "Upload exceeds the allowed size",
+                                request);
         }
 
-        // MISSING MULTIPART FILE
         @ExceptionHandler(MissingServletRequestPartException.class)
         public ResponseEntity<ProblemDetail> handleMissingPart(
-                        MissingServletRequestPartException e) {
-
-                return problem(
+                        MissingServletRequestPartException ex,
+                        HttpServletRequest request) {
+                return build(
                                 HttpStatus.BAD_REQUEST,
-                                "Required multipart part is missing");
+                                "Missing Part",
+                                "Required multipart part is missing",
+                                request);
         }
 
-        // FILE SYSTEM ERROR
         @ExceptionHandler(UncheckedIOException.class)
         public ResponseEntity<ProblemDetail> handleStorageError(
-                        UncheckedIOException e) {
-
-                // Detail error hanya pada internal server log.
-                log.error(
-                                "File processing I/O failure",
-                                e);
-
-                // Response yang aman untuk client.
-                return problem(
+                        UncheckedIOException ex,
+                        HttpServletRequest request) {
+                log.error("File processing I/O failure at {}", request.getRequestURI(), ex);
+                return build(
                                 HttpStatus.INTERNAL_SERVER_ERROR,
-                                "Unable to process file");
+                                "File Processing Error",
+                                "Unable to process file",
+                                request);
         }
 
-        // REUSABLE PROBLEM DETAILS
-        private ResponseEntity<ProblemDetail> problem(
-                        HttpStatus status,
-                        String message) {
+        @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+        public ResponseEntity<ProblemDetail> handleOptimisticLock(
+                        ObjectOptimisticLockingFailureException ex,
+                        HttpServletRequest request) {
+                return build(
+                                HttpStatus.CONFLICT,
+                                "Conflict",
+                                "Ticket has been modified by another user. Please refresh and try again.",
+                                request);
+        }
 
-                ProblemDetail detail = ProblemDetail.forStatusAndDetail(
-                                status,
-                                message);
+        @ExceptionHandler(DataIntegrityViolationException.class)
+        public ResponseEntity<ProblemDetail> handleDataIntegrity(
+                        DataIntegrityViolationException ex,
+                        HttpServletRequest request) {
+                log.warn("Data integrity violation at {}: {}", request.getRequestURI(), ex.getMessage());
+                return build(
+                                HttpStatus.CONFLICT,
+                                "Data Conflict",
+                                "Operation violates a database constraint (duplicate value or referenced record).",
+                                request);
+        }
 
-                String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
+        @ExceptionHandler({ ResourceNotFoundException.class, CategoryNotFoundException.class })
+        public ResponseEntity<ProblemDetail> handleNotFound(
+                        RuntimeException ex,
+                        HttpServletRequest request) {
+                return build(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage(), request);
+        }
 
-                if (correlationId != null) {
-                        detail.setProperty("correlationId", correlationId);
+        @ExceptionHandler(AccessDeniedException.class)
+        public ResponseEntity<ProblemDetail> handleAccessDenied(
+                        AccessDeniedException ex,
+                        HttpServletRequest request) {
+                return build(
+                                HttpStatus.FORBIDDEN,
+                                "Forbidden",
+                                ex.getMessage() != null ? ex.getMessage()
+                                                : "You do not have permission to perform this action.",
+                                request);
+        }
+
+        @ExceptionHandler({ BadCredentialsException.class, InsufficientAuthenticationException.class })
+        public ResponseEntity<ProblemDetail> handleUnauthorized(
+                        RuntimeException ex,
+                        HttpServletRequest request) {
+                return build(
+                                HttpStatus.UNAUTHORIZED,
+                                "Unauthorized",
+                                ex.getMessage() != null ? ex.getMessage() : "Authentication is required.",
+                                request);
+        }
+
+        @ExceptionHandler(TicketRuleViolationException.class)
+        public ResponseEntity<ProblemDetail> handleBusinessRule(
+                        TicketRuleViolationException ex,
+                        HttpServletRequest request) {
+                return build(
+                                HttpStatus.UNPROCESSABLE_CONTENT,
+                                "Business Rule Violation",
+                                ex.getMessage(),
+                                request);
+        }
+
+        @ExceptionHandler({
+                        InvalidTicketRequestException.class,
+                        IllegalArgumentException.class,
+                        IllegalStateException.class
+        })
+        public ResponseEntity<ProblemDetail> handleBadRequest(
+                        RuntimeException ex,
+                        HttpServletRequest request) {
+                return build(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage(), request);
+        }
+
+        @ExceptionHandler(MethodArgumentNotValidException.class)
+        public ResponseEntity<ProblemDetail> handleValidation(
+                        MethodArgumentNotValidException ex,
+                        HttpServletRequest request) {
+                Map<String, String> fieldErrors = new LinkedHashMap<>();
+                for (FieldError error : ex.getBindingResult().getFieldErrors()) {
+                        fieldErrors.put(error.getField(), error.getDefaultMessage());
                 }
 
-                return ResponseEntity
+                ProblemDetail problem = createProblem(
+                                HttpStatus.BAD_REQUEST,
+                                "Validation Failed",
+                                "One or more fields have invalid values.",
+                                request);
+                problem.setProperty("errors", fieldErrors);
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                                .body(problem);
+        }
 
-                                .status(status)
+        @ExceptionHandler(ConstraintViolationException.class)
+        public ResponseEntity<ProblemDetail> handleConstraintViolation(
+                        ConstraintViolationException ex,
+                        HttpServletRequest request) {
+                Map<String, String> violations = new LinkedHashMap<>();
+                ex.getConstraintViolations()
+                                .forEach(v -> violations.put(v.getPropertyPath().toString(), v.getMessage()));
 
-                                .contentType(
-                                                MediaType.APPLICATION_PROBLEM_JSON)
+                ProblemDetail problem = createProblem(
+                                HttpStatus.BAD_REQUEST,
+                                "Constraint Violation",
+                                "Invalid request parameter.",
+                                request);
+                problem.setProperty("errors", violations);
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                                .body(problem);
+        }
 
-                                .body(detail);
+        @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+        public ResponseEntity<ProblemDetail> handleTypeMismatch(
+                        MethodArgumentTypeMismatchException ex,
+                        HttpServletRequest request) {
+                String message = String.format("Invalid value '%s' for parameter '%s'", ex.getValue(), ex.getName());
+                return build(HttpStatus.BAD_REQUEST, "Invalid Parameter", message, request);
+        }
+
+        @ExceptionHandler(Exception.class)
+        public ResponseEntity<ProblemDetail> handleUnexpected(
+                        Exception ex,
+                        HttpServletRequest request) {
+                log.error("Unhandled exception at {}", request.getRequestURI(), ex);
+                return build(
+                                HttpStatus.INTERNAL_SERVER_ERROR,
+                                "Internal Server Error",
+                                "An unexpected error occurred.",
+                                request);
+        }
+
+        // *Helper
+        private ResponseEntity<ProblemDetail> build(
+                        HttpStatus status,
+                        String title,
+                        String detail,
+                        HttpServletRequest request) {
+                return ResponseEntity.status(status)
+                                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                                .body(createProblem(status, title, detail, request));
+        }
+
+        private ProblemDetail createProblem(
+                        HttpStatus status,
+                        String title,
+                        String detail,
+                        HttpServletRequest request) {
+                ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+                problem.setTitle(title);
+                problem.setInstance(URI.create(request.getRequestURI()));
+                problem.setProperty("timestamp", Instant.now());
+
+                String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
+                if (correlationId != null) {
+                        problem.setProperty("correlationId", correlationId);
+                }
+
+                return problem;
         }
 
 }
