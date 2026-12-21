@@ -18,9 +18,11 @@ import com.koda.kodadesk.supportteammember.repositories.SupportTeamMemberReposit
 import com.koda.kodadesk.ticket.exceptions.ResourceNotFoundException;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class SupportTeamMemberService {
     private final SupportTeamMemberRepository memberRepository;
     private final UserRepository userRepository;
@@ -45,6 +47,7 @@ public class SupportTeamMemberService {
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
     public SupportTeamMemberResponse addMember(AddTeamMemberRequest request) {
+        log.info("masuk?");
         SupportTeam team = supportTeamService.getEntity(request.supportTeamId());
         User user = userRepository.findByIdAndIsActiveTrue(request.userId())
                 .orElseThrow(() -> new ResourceNotFoundException("Active user not found with ID: " + request.userId()));

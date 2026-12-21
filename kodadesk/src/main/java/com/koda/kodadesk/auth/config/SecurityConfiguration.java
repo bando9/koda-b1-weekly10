@@ -84,6 +84,8 @@ public class SecurityConfiguration {
                                                                 "/api/support-teams/**",
                                                                 "/api/support-team-members/**")
                                                 .hasRole("ADMIN")
+                                                // users
+                                                .requestMatchers("/api/users/**").hasRole("ADMIN")
                                                 .anyRequest().denyAll())
                                 .exceptionHandling(errors -> errors
                                                 .authenticationEntryPoint(new BearerTokenAuthenticationEntryPoint()))

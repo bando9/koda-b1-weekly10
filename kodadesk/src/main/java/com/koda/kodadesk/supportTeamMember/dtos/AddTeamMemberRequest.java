@@ -6,8 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 public record AddTeamMemberRequest(
-        @NotNull @Positive Long supportTeamId,
-        @NotNull @Positive Long userId,
-        @NotNull TeamMemberRole memberRole) {
+                @NotNull @Positive Long supportTeamId,
+                @NotNull @Positive Long userId,
+                @NotNull TeamMemberRole memberRole) {
 
 }

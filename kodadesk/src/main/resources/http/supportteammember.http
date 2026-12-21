@@ -1,0 +1,14 @@
+@baseUrl=http://localhost:9099/api/support-team-members
+
+
+### post
+POST {{baseUrl}}
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer eyJraWQiOiJsVFJHRzRZazVIMlNLSEwyaGJ3a3RqaTVHLUpQS19sdkJJOTl5X0pRa0JjIiwidHlwIjoiSldUIiwiYWxnIjoiSFMyNTYifQ.eyJpc3MiOiJodHRwczovL2F1dGgua29kYWRlc2sudGVzdCIsInN1YiI6IjkiLCJhdWQiOiJrb2RhZGVzay1hcGkiLCJleHAiOjE3OTc4MjY0NDEsImlhdCI6MTc5NzgyNTU0MSwicm9sZXMiOlsiQURNSU4iXX0.PdDt8W_iPHEwSIDbvgWJbgFWzHlEjk3wdxl2UO90zQ0
+
+{
+    "supportTeamId": 1,
+    "userId": 4,
+    "memberRole":"AGENT"
+}
