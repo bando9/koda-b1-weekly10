@@ -21,8 +21,12 @@ import com.koda.kodadesk.auth.enums.RoleCode;
 import com.koda.kodadesk.auth.models.User;
 import com.koda.kodadesk.auth.security.CurrentUserProvider;
 import com.koda.kodadesk.ticket.dtos.AssignTicketRequest;
+import com.koda.kodadesk.ticket.dtos.CancelTicketRequest;
 import com.koda.kodadesk.ticket.dtos.CreateTicketRequest;
+import com.koda.kodadesk.ticket.dtos.HoldTicketRequest;
 import com.koda.kodadesk.ticket.dtos.PageResponse;
+import com.koda.kodadesk.ticket.dtos.ResolveTicketRequest;
+import com.koda.kodadesk.ticket.dtos.TicketActionRequest;
 import com.koda.kodadesk.ticket.dtos.TicketResponse;
 import com.koda.kodadesk.ticket.dtos.TicketSummaryResponse;
 import com.koda.kodadesk.ticket.enums.TicketPriority;
@@ -122,4 +126,80 @@ public class TicketController {
         return ResponseEntity.ok(TicketResponse.from(updated));
     }
 
+    @PatchMapping("/{id}/start")
+    @PreAuthorize("hasRole('AGENT')")
+    @Operation(summary = "Start working on an assigned ticket (AGENT only)")
+    public ResponseEntity<TicketResponse> startWorking(
+            @PathVariable @Positive long id,
+            @Valid @RequestBody TicketActionRequest request) {
+        User agent = currentUserProvider.requireRole(RoleCode.AGENT);
+        Ticket updated = ticketService.startWorking(id, request.version(), agent);
+        return ResponseEntity.ok(TicketResponse.from(updated));
+    }
+
+    @PatchMapping("/{id}/hold")
+    @PreAuthorize("hasRole('AGENT')")
+    @Operation(summary = "Put an IN_PROGRESS ticket on hold (AGENT only)")
+    public ResponseEntity<TicketResponse> hold(
+            @PathVariable @Positive long id,
+            @Valid @RequestBody HoldTicketRequest request) {
+        User agent = currentUserProvider.requireRole(RoleCode.AGENT);
+        Ticket updated = ticketService.hold(id, request.reason(), request.version(), agent);
+        return ResponseEntity.ok(TicketResponse.from(updated));
+    }
+
+    @PatchMapping("/{id}/continue")
+    @PreAuthorize("hasRole('AGENT')")
+    @Operation(summary = "Resume working on a PENDING ticket (AGENT only)")
+    public ResponseEntity<TicketResponse> continueWorking(
+            @PathVariable @Positive long id,
+            @Valid @RequestBody TicketActionRequest request) {
+        User agent = currentUserProvider.requireRole(RoleCode.AGENT);
+        Ticket updated = ticketService.continueWorking(id, request.version(), agent);
+        return ResponseEntity.ok(TicketResponse.from(updated));
+    }
+
+    @PatchMapping("/{id}/resolve")
+    @PreAuthorize("hasRole('AGENT')")
+    @Operation(summary = "Resolve an IN_PROGRESS ticket with summary (AGENT only)")
+    public ResponseEntity<TicketResponse> resolve(
+            @PathVariable @Positive long id,
+            @Valid @RequestBody ResolveTicketRequest request) {
+        User agent = currentUserProvider.requireRole(RoleCode.AGENT);
+        Ticket updated = ticketService.resolve(id, request.resolutionSummary(), request.version(), agent);
+        return ResponseEntity.ok(TicketResponse.from(updated));
+    }
+
+    @PatchMapping("/{id}/reopen")
+    @PreAuthorize("hasRole('REQUESTER')")
+    @Operation(summary = "Reopen a RESOLVED ticket (REQUESTER owner only)")
+    public ResponseEntity<TicketResponse> reopen(
+            @PathVariable @Positive long id,
+            @Valid @RequestBody TicketActionRequest request) {
+        User requester = currentUserProvider.requireRole(RoleCode.REQUESTER);
+        Ticket updated = ticketService.reopen(id, request.version(), requester);
+        return ResponseEntity.ok(TicketResponse.from(updated));
+    }
+
+    @PatchMapping("/{id}/confirm")
+    @PreAuthorize("hasRole('REQUESTER')")
+    @Operation(summary = "Confirm resolution and close ticket (REQUESTER owner only)")
+    public ResponseEntity<TicketResponse> confirmResolution(
+            @PathVariable @Positive long id,
+            @Valid @RequestBody TicketActionRequest request) {
+        User requester = currentUserProvider.requireRole(RoleCode.REQUESTER);
+        Ticket updated = ticketService.confirmResolution(id, request.version(), requester);
+        return ResponseEntity.ok(TicketResponse.from(updated));
+    }
+
+    @PatchMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('REQUESTER', 'SUPERVISOR', 'ADMIN')")
+    @Operation(summary = "Cancel a ticket (REQUESTER for OPEN; SUPERVISOR/ADMIN for OPEN & IN_PROGRESS)")
+    public ResponseEntity<TicketResponse> cancel(
+            @PathVariable @Positive long id,
+            @Valid @RequestBody CancelTicketRequest request) {
+        User actor = currentUserProvider.requireAnyRole(RoleCode.REQUESTER, RoleCode.SUPERVISOR, RoleCode.ADMIN);
+        Ticket updated = ticketService.cancel(id, request.reason(), request.version(), actor);
+        return ResponseEntity.ok(TicketResponse.from(updated));
+    }
 }

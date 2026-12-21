@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
@@ -59,6 +60,7 @@ public class TicketService {
 
     @TrackExecutionTime
     @Transactional
+    @PreAuthorize("hasRole('REQUESTER')")
     public Ticket create(CreateTicketRequest request, User requester) {
 
         if (!requester.getIsActive()) {
@@ -101,7 +103,7 @@ public class TicketService {
 
     @TrackExecutionTime
     @Transactional(propagation = Propagation.REQUIRED, isolation = Isolation.READ_COMMITTED)
-
+    @PreAuthorize("hasAnyRole('SUPERVISOR', 'ADMIN')")
     public Ticket assign(long id, long agentUserId, Long expectedVersion, User supervisor) {
         Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
 
@@ -122,7 +124,7 @@ public class TicketService {
                         () -> new InvalidTicketRequestException("Selected agent is not a member of this support team"));
 
         if (!agentMember.isAssignable()) {
-            throw new InvalidTicketRequestException("agent account or support team is inavtive");
+            throw new InvalidTicketRequestException("agent account or support team is inactive");
         }
 
         String oldAssignee = ticket.getAssignee() != null ? ticket.getAssignee().getUsername() : null;
@@ -133,7 +135,11 @@ public class TicketService {
 
         recordHistory(
                 ticket,
-                supervisor, oldAssignee, null, null, oldAssignee);
+                supervisor,
+                "ASSIGNED",
+                Map.of("assignee", oldAssignee),
+                Map.of("assignee", agent.getUsername()),
+                "Ticket assigned to " + agent.getFullName());
 
         return ticket;
 
@@ -141,12 +147,12 @@ public class TicketService {
 
     @Transactional
     @TrackExecutionTime
+    @PreAuthorize("hasRole('AGENT')")
     public Ticket startWorking(long id, Long expectedVersion, User agent) {
         Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
         validateAssignedAgent(ticket, agent);
 
         TicketStatus oldStatus = ticket.getStatus();
-
         ticket.startWorking();
 
         recordHistory(
@@ -162,6 +168,7 @@ public class TicketService {
 
     @TrackExecutionTime
     @Transactional
+    @PreAuthorize("hasRole('AGENT')")
     public Ticket hold(long id, String pendingReason, Long expectedVersion, User agent) {
         Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
         validateAssignedAgent(ticket, agent);
@@ -177,16 +184,17 @@ public class TicketService {
         recordHistory(
                 ticket,
                 agent,
-                "PENDING",
+                "HELD",
                 Map.of("status", oldStatus.name()),
                 Map.of("status", ticket.getStatus().name(), "pendingReason", normalizedReason),
-                "Ticket put on hold");
+                "Ticket put on hold " + normalizedReason);
 
         return ticket;
     }
 
     @TrackExecutionTime
     @Transactional
+    @PreAuthorize("hasRole('AGENT')")
     public Ticket continueWorking(long id, Long expectedVersion, User agent) {
         Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
         validateAssignedAgent(ticket, agent);
@@ -207,8 +215,10 @@ public class TicketService {
 
     @TrackExecutionTime
     @Transactional
+    @PreAuthorize("hasRole('AGENT')")
     public Ticket resolve(long id, String resolutionSummary, Long expectedVersion, User agent) {
         Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
+        validateAssignedAgent(ticket, agent);
 
         String normalizedSummary = normalizedString(resolutionSummary);
         if (normalizedSummary == null || normalizedSummary.isBlank()) {
@@ -231,9 +241,12 @@ public class TicketService {
 
     @Transactional
     @TrackExecutionTime
+    @PreAuthorize("hasRole('REQUESTER')")
     public Ticket reopen(long id, Long expectedVersion, User requester) {
         Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
-        validateAssignedAgent(ticket, requester);
+        if (!ticket.isOwnedBy(requester.getId())) {
+            throw new AccessDeniedException("yout dont have permission to access this ticket");
+        }
 
         TicketStatus oldStatus = ticket.getStatus();
         ticket.reopen();
@@ -251,10 +264,14 @@ public class TicketService {
 
     @Transactional
     @TrackExecutionTime
+    @PreAuthorize("hasRole('REQUESTER')")
     public Ticket confirmResolution(long id, Long expectedVersion, User requester) {
         Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
         validateAssignedAgent(ticket, requester);
 
+        if (!ticket.isOwnedBy(requester.getId())) {
+            throw new AccessDeniedException("Only the ticket requester can confirm resolution");
+        }
         TicketStatus oldStatus = ticket.getStatus();
         ticket.confirmResolution();
 
@@ -269,6 +286,50 @@ public class TicketService {
         return ticket;
     }
 
+    @Transactional
+    @TrackExecutionTime
+    @PreAuthorize("hasAnyRole('REQUESTER', 'SUPERVISOR', 'ADMIN')")
+    public Ticket cancel(long id, String reason, Long expectedVersion, User actor) {
+        Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
+
+        boolean isAdmin = actor.hasRole(RoleCode.ADMIN);
+        boolean isTeamSupervisor = actor.hasRole(RoleCode.SUPERVISOR)
+                && supportTeamMemberRepository.existsBySupportTeamIdAndUserIdAndMemberRoleAndIsActiveTrue(
+                        ticket.getSupportTeam().getId(),
+                        actor.getId(),
+                        TeamMemberRole.SUPERVISOR);
+        boolean isOwner = ticket.isOwnedBy(actor.getId());
+
+        if (!isAdmin && !isTeamSupervisor) {
+            if (!isOwner) {
+
+                throw new AccessDeniedException("you dont have permission to cancel ticket");
+            }
+
+            if (ticket.getStatus() != TicketStatus.OPEN) {
+                throw new InvalidTicketRequestException("Requester can only cancel the ticket in OPEN status");
+            }
+        }
+
+        String normalizedReason = normalizedString(reason);
+        if (normalizedReason == null || normalizedReason.isBlank()) {
+            throw new InvalidTicketRequestException("Cancellation reason is required");
+        }
+
+        TicketStatus oldStatus = ticket.getStatus();
+        ticket.cancel(normalizedReason);
+
+        recordHistory(
+                ticket,
+                actor,
+                "CANCELLED",
+                Map.of("status", oldStatus.name()),
+                Map.of("status", ticket.getStatus().name(), "cancellationReason", normalizedReason),
+                "Ticket cancelled: " + normalizedReason);
+
+        return ticket;
+    }
+
     // *HELPER
 
     public void validateId(long id) {
@@ -278,7 +339,9 @@ public class TicketService {
     }
 
     public void validateAssignedAgent(Ticket ticket, User agent) {
-
+        if (!ticket.isAssignedTo(agent.getId())) {
+            throw new AccessDeniedException("Only the assigned agent can perform this action");
+        }
     }
 
     public String normalizedString(String name) {
