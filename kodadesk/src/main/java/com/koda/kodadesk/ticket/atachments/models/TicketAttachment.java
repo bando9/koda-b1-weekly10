@@ -1,6 +1,6 @@
 package com.koda.kodadesk.ticket.atachments.models;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.Objects;
 
 import com.koda.kodadesk.auth.models.User;
@@ -85,7 +85,7 @@ public class TicketAttachment {
     private String checksum;
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    private OffsetDateTime createdAt;
+    private Instant createdAt;
 
     public TicketAttachment(
             Ticket ticket,
@@ -112,7 +112,7 @@ public class TicketAttachment {
 
     @PrePersist
     protected void onCreate() {
-        this.createdAt = OffsetDateTime.now();
+        this.createdAt = Instant.now();
     }
 
     public boolean isInternalAttachment() {
