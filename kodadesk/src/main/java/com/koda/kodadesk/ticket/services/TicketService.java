@@ -128,6 +128,7 @@ public class TicketService {
         }
 
         String oldAssignee = ticket.getAssignee() != null ? ticket.getAssignee().getUsername() : null;
+        Map<String, Object> oldValues = oldAssignee != null ? Map.of("assignee", oldAssignee) : null;
 
         User agent = agentMember.getUser();
 
@@ -137,12 +138,11 @@ public class TicketService {
                 ticket,
                 supervisor,
                 "ASSIGNED",
-                Map.of("assignee", oldAssignee),
+                oldValues,
                 Map.of("assignee", agent.getUsername()),
                 "Ticket assigned to " + agent.getFullName());
 
         return ticket;
-
     }
 
     @Transactional

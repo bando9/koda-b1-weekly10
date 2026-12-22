@@ -1,11 +1,11 @@
 INSERT INTO users (username, employee_number, full_name, email, phone, password_hash, is_active)
 VALUES
-    ('spv.it', 'EMP-1001', 'Budi Santoso', 'budi.spv@kodadesk.local', '081211110001', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
-    ('agent.andi', 'EMP-1002', 'Andi Pratama', 'andi.agent@kodadesk.local', '081211110002', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
-    ('agent.siti', 'EMP-1003', 'Siti Rahma', 'siti.agent@kodadesk.local', '081211110003', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
-    ('spv.infra', 'EMP-1004', 'Dimas Saputra', 'dimas.spv@kodadesk.local', '081211110004', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
-    ('req.rina', 'EMP-2001', 'Rina Wijaya', 'rina.req@kodadesk.local', '081222220001', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
-    ('req.eko', 'EMP-2002', 'Eko Nugroho', 'eko.req@kodadesk.local', '081222220002', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE)
+    ('spv.it', 'EMP-1001', 'Budi Santoso', 'budi.spv@kodadesk.local', '081211110001', '$argon2i$v=19$m=16,t=2,p=1$V0hDZ1ExT052WXl1aFY4Ug$qOzwyrtaZVIEfC6r0pK8LQ', TRUE),
+    ('agent.andi', 'EMP-1002', 'Andi Pratama', 'andi.agent@kodadesk.local', '081211110002', '$argon2i$v=19$m=16,t=2,p=1$V0hDZ1ExT052WXl1aFY4Ug$qOzwyrtaZVIEfC6r0pK8LQ', TRUE),
+    ('agent.siti', 'EMP-1003', 'Siti Rahma', 'siti.agent@kodadesk.local', '081211110003', '$argon2i$v=19$m=16,t=2,p=1$V0hDZ1ExT052WXl1aFY4Ug$qOzwyrtaZVIEfC6r0pK8LQ', TRUE),
+    ('spv.infra', 'EMP-1004', 'Dimas Saputra', 'dimas.spv@kodadesk.local', '081211110004', '$argon2i$v=19$m=16,t=2,p=1$V0hDZ1ExT052WXl1aFY4Ug$qOzwyrtaZVIEfC6r0pK8LQ', TRUE),
+    ('req.rina', 'EMP-2001', 'Rina Wijaya', 'rina.req@kodadesk.local', '081222220001', '$argon2i$v=19$m=16,t=2,p=1$V0hDZ1ExT052WXl1aFY4Ug$qOzwyrtaZVIEfC6r0pK8LQ', TRUE),
+    ('req.eko', 'EMP-2002', 'Eko Nugroho', 'eko.req@kodadesk.local', '081222220002', '$argon2i$v=19$m=16,t=2,p=1$V0hDZ1ExT052WXl1aFY4Ug$qOzwyrtaZVIEfC6r0pK8LQ', TRUE)
 ON CONFLICT (username) DO NOTHING;
 
 INSERT INTO user_roles (user_id, role_id)

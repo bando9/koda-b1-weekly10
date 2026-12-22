@@ -1,3 +1,4 @@
+drop database IF EXISTS koda_desk;
 create database koda_desk;
 
 select * from categories;
@@ -14,3 +15,5 @@ select * from users;
 UPDATE user_roles 
 SET role_id = 4
 where user_id = 9;
+
+

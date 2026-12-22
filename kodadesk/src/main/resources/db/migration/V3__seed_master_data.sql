@@ -13,7 +13,7 @@ VALUES (
     'System Administrator',
     'admin@kodadesk.local',
     '081200000001',
-    '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+    '$argon2i$v=19$m=16,t=2,p=1$c0hCaHZGYkJEb3RCSzJTeQ$GVsmKl9rTNkHCwTGyaHMFw',
     TRUE
 )
 ON CONFLICT (username) DO NOTHING;
