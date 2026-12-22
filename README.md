@@ -1,195 +1,150 @@
-# KodaDesk — Helpdesk Management System API
+# KodaDesk — IT Helpdesk & Ticket Management System (Weekly 10)
+
+Backend REST API untuk sistem manajemen tiket IT Helpdesk berbasis **Java Spring Boot 3**, **PostgreSQL**, **Flyway**, **Spring Security (JWT + Argon2)**, dan **Spring Data JPA**. Proyek ini merupakan evolusi dari implementasi _in-memory_ (Weekly 9) menuju arsitektur basis data produksi dengan kontrol akses berbasis peran (RBAC), _transaction management_, _optimistic locking_, dan pengujian otomatis berlapis.
 
 ## Application Overview
 
-**KodaDesk** adalah aplikasi backend RESTful API berbasis **Java Spring Boot** untuk mengelola sistem Helpdesk & Ticketing. Aplikasi ini dirancang untuk menangani pencatatan laporan kendala pengguna (tickets), pengelolaan kategori permasalahan (categories), serta pengunggahan dan pengunduhan dokumen pendukung (attachments) secara aman.
+KodaDesk memfasilitasi pelaporan, penugasan, pengerjaan, dan penyelesaian kendala IT dengan pemisahan hak akses yang ketat antara empat peran pengguna: **`REQUESTER`**, **`AGENT`**, **`SUPERVISOR`**, dan **`ADMIN`**.
 
-Pada tahap ini, aplikasi menggunakan mekanisme penyimpanan **In-Memory Repository** yang thread-safe (`ConcurrentHashMap` / `ConcurrentSkipListMap`) dengan arsitektur berlapis (layered architecture) yang bersih, sehingga siap untuk diintegrasikan dengan relational database pada tahap pengembangan berikutnya tanpa mengubah kontrak API maupun business logic.
+### Tech Stack
 
-## Key Features
+- **Runtime & Framework:** Java 21, Spring Boot 3, Spring Security, Spring Data JPA (Hibernate)
+- **Database & Migration:** PostgreSQL, Flyway (`V1`–`V4` + `R__seed_dev_master_data.sql`)
+- **Authentication & Security:** JWT Bearer Token, Argon2 Password Hashing, Method-Level Security (`@PreAuthorize`)
+- **File Handling & Validation:** Bean Validation, Apache Tika (deteksi MIME aktual), SHA-256 Checksum
+- **API Documentation:** OpenAPI 3 / Scalar
+- **Testing:** JUnit 5, Mockito, MockMvc, Spring Security Test, `@DataJpaTest`, `@SpringBootTest`
 
-### 1. Ticket & Category Management
+==============
 
-- **CRUD Operations:** Pengelolaan penuh data `Ticket` dan `Category` dengan HTTP status code standar (`200 OK`, `201 Created` dengan header `Location`, `204 No Content`, `400 Bad Request`, `404 Not Found`, `409 Conflict`, `422 Unprocessable Entity`).
-- **Domain Rules & Validation:**
-  - Otomatisasi penomoran laporan tiket yang unik dan status awal `OPEN`.
-  - Klasifikasi prioritas tiket (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`).
-  - Pemisahan _Bean Validation_ (`@Valid` pada DTO) dan _Business Validation_ (pencegahan duplikasi kategori, proteksi penghapusan kategori yang masih direferensikan tiket, serta larangan membuka kembali tiket berstatus `CLOSED`).
-- **Consistent Error Handling:** Penanganan seluruh error secara terpusat melalui `@RestControllerAdvice` dengan struktur JSON `ErrorResponse` yang seragam.
+## 2. Business Flow
 
-### 2. Data Processing (Search, Filter, Sort & Pagination)
+### Automatic Ticket Routing & Lifecycle
 
-- Pemrosesan data tiket menggunakan **Java Stream API**.
-- Pencarian berdasarkan kata kunci (_keyword_) serta penyaringan (_filtering_) dinamis berdasarkan **Category**, **Priority**, dan **Status**.
-- Pengurutan (_sorting_) dinamis (`asc`/`desc`) dan pembagian halaman (_pagination_) dengan validasi batas ukuran halaman.
+1. **Pembuatan Tiket (`OPEN`):**
+   - `REQUESTER` mengirim judul, deskripsi, `categoryId`, `ticketType`, dan `priority`.
+   - `requester_id` diambil otomatis dari JWT (bukan dari input client).
+   - `support_team` ditentukan otomatis dari `Category` yang dipilih (_automatic routing_).
+   - Sistem membuat nomor tiket unik (`TKT-yyyyMMdd-XXXXXX`) dengan status awal `OPEN` dan `assignee` kosong.
+2. **Penugasan (`OPEN`):**
+   - `SUPERVISOR` (pada tim terkait) atau `ADMIN` melakukan _assign/reassign_ tiket kepada `AGENT` yang aktif dan terdaftar sebagai anggota tim tersebut.
+   - Penugasan tidak langsung mengubah status `OPEN`.
+3. **Pengerjaan Tiket:**
+   - **Start Working:** `AGENT` assignee memulai pengerjaan (`OPEN` / `PENDING` → `IN_PROGRESS`).
+   - **Hold:** `AGENT` assignee menahan tiket (`IN_PROGRESS` → `PENDING`), **wajib** menyertakan `pendingReason`.
+   - **Continue:** `AGENT` assignee melanjutkan pengerjaan (`PENDING` → `IN_PROGRESS`).
+   - **Resolve:** `AGENT` assignee menyelesaikan pekerjaan teknis (`IN_PROGRESS` → `RESOLVED`), **wajib** menyertakan `resolutionSummary` dan sistem mencatat `resolvedAt`.
+4. **Konfirmasi & Penutupan:**
+   - **Confirm Resolution:** `REQUESTER` pemilik tiket mengonfirmasi penyelesaian (`RESOLVED` → `CLOSED`), sistem mencatat `closedAt`.
+   - **Reopen:** `REQUESTER` pemilik tiket dapat membuka kembali tiket jika kendala belum tuntas.
+   - **Cancel:** `REQUESTER` dapat membatalkan tiket miliknya saat status `OPEN`, atau oleh `SUPERVISOR` sesuai aturan otorisasi.
+5. **Audit Trail:** Setiap perubahan penting otomatis dicatat ke `ticket_histories` (read-only) dalam satu transaksi database.
 
-### 3. Secure File Upload & Download
+## 3. Features
 
-- Mendukung `multipart/form-data` untuk melampirkan dokumen pendukung pada tiket.
-- **Multi-Layer File Validation:** Menggunakan **Apache Tika** untuk memeriksa _file signature_ (_magic bytes_) dan struktur konten file yang sebenarnya, sehingga file berbahaya yang hanya diubah ekstensinya (_extension spoofing_) otomatis ditolak.
-- **Storage Security:** Penyimpanan file di direktori eksternal (terpisah dari _public/static resources_) menggunakan _server-generated filename_ (`UUID`) serta validasi pencegahan serangan **Path Traversal**.
-- Pengunduhan file melalui _identifier_ terkelola dengan header `Content-Disposition` dan `X-Content-Type-Options: nosniff`.
+- **Authentication & Authorization:** Register, Login, `/api/auth/me`, JWT Bearer Auth, dan standar error `ProblemDetail` dengan `Correlation ID` (`401`, `403`, `404`, `409`, `400`, `422`).
+- **Master Data & Support Team Management:** Manajemen `User`, `Role`, `Support Team`, `Support Team Member`, dan `Category` oleh `ADMIN` dengan mekanisme **soft-disable** (`is_active`), tanpa penghapusan fisik (`DELETE`) pada data yang berelasi dengan tiket/riwayat.
+- **Ticket Management:** Automatic routing, workflow transitions dengan validasi Domain & Service Layer, serta deteksi data stale menggunakan `@Version` (_Optimistic Locking_ → `409 Conflict`).
+- **Comments, Attachments & History:**
+  - Public reply & _internal note_ (`is_internal` otomatis disembunyikan dari `REQUESTER`).
+  - Secure file upload & download di luar folder _public/static_, penamaan `UUID`, validasi Apache Tika, pembatasan ukuran (`copyBounded`), `Semaphore(4)`, SHA-256, dan _compensation delete_ jika insert DB gagal.
+  - Immutable audit trail (`GET /api/tickets/{id}/histories`).
+- **Advanced Query, Reporting & Optimization:**
+  - Pencarian, filter (`categoryId`, `ticketType`, `priority`, `status`, `supportTeamId`, `assigneeId`, `createdFrom`, `createdTo`, `keyword`), sorting, dan pagination di database (JPQL + `Pageable` + `countQuery`).
+  - DTO Projection (`TicketListItemResponse` & `TicketStatusSummaryResponse`) dan `@EntityGraph` untuk mencegah _N+1 query_.
+  - Ringkasan jumlah tiket per status (`GET /api/tickets/summary`) sesuai scope RBAC user.
+  - Ekspor CSV (`GET /api/tickets/export`) dengan pencegahan _CSV Formula Injection_.
 
-### 4. Middleware, API Security & Observability
-
-- **Servlet Filter:** Penyuntikan HTTP Security Headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) dan manajemen **Correlation ID** menggunakan SLF4J **MDC** (_Mapped Diagnostic Context_).
-- **HandlerInterceptor:** Pencatatan audit akses HTTP request/response tanpa mengekspos data sensitif.
-- **Spring AOP:** Pemantauan waktu eksekusi (_execution time_) method pada layer `Service`.
-- **Environment-Based CORS:** Konfigurasi Global CORS berbasis profile (`dev` dan `prod`) menggunakan `@ConfigurationProperties`.
-- **Actuator & OpenAPI:** Monitoring kesehatan aplikasi via Spring Boot Actuator (`/actuator/health`, `/actuator/metrics`) dan dokumentasi interaktif menggunakan Scalar UI.
-
-## Tech Stack
-
-- **Language:** Java 25
-- **Framework:** Spring Boot 4.x (Web, Validation, AOP, Actuator)
-- **Build Tool:** Maven
-- **File Inspection:** Apache Tika
-- **API Documentation:** SpringDoc OpenAPI (Scalar UI)
-- **Testing:** JUnit 5, Mockito, Spring MockMvc
-
-## Project Structure
+## 4. Project Structure
 
 ```text
-kodadesk/
-├── .mvn/
-├── .vscode/
-├── src/
-│   ├── main/
-│   │   ├── java/com/koda/kodadesk/
-│   │   │   ├── category/                # Domain Category (Controller, Service, Repository, DTO, Model)
-│   │   │   ├── common/
-│   │   │   │   ├── aspect/              # Spring AOP untuk monitoring execution time
-│   │   │   │   ├── filter/              # Servlet Filters (Security Headers & Correlation ID)
-│   │   │   │   └── interceptor/         # HandlerInterceptor untuk request logging
-│   │   │   ├── config/                  # Konfigurasi aplikasi (WebMvc, CORS, OpenAPI)
-│   │   │   ├── exception/               # Global Exception Handling & Custom Exceptions
-│   │   │   ├── storage/
-│   │   │   │   ├── config/              # Konfigurasi penyimpanan & validasi file
-│   │   │   │   ├── exceptions/          # Custom Exceptions khusus file storage
-│   │   │   │   ├── health/              # Custom Health Indicator untuk storage
-│   │   │   │   ├── models/              # Model metadata file attachment
-│   │   │   │   └── services/            # Service upload, download, & validasi Apache Tika
-│   │   │   ├── ticket/                  # Domain Ticket (Controller, Service, Repository, DTO, Model)
-│   │   │   └── KodadeskApplication.java # Main entry point aplikasi Spring Boot
-│   │   └── resources/                   # application.yml, application-dev.yml, application-prod.yml, logback
-│   └── test/
-│       └── java/com/koda/kodadesk/      # Unit Tests & Controller Tests (JUnit 5, Mockito, MockMvc)
-├── storage/
-│   └── tickets/                         # Direktori eksternal penyimpanan file attachment
-├── target/                              # Hasil build Maven
-├── .gitattributes
-├── .gitignore
-├── HELP.md
-├── mvnw
-├── mvnw.cmd
-└── pom.xml
+src/
+├── main/
+│   ├── java/com/koda/kodadesk/
+│   │   ├── auth/                # Login, register, JWT filter & provider
+│   │   ├── category/            # Category entity, repo, service, controller
+│   │   ├── common/              # GlobalExceptionHandler, ProblemDetail, audit/storage config
+│   │   ├── supportteam/         # SupportTeam management
+│   │   ├── supportteammember/   # SupportTeamMember management
+│   │   ├── ticket/              # Ticket lifecycle, comments, attachments, histories, summary, export
+│   │   │   ├── controllers/
+│   │   │   ├── dtos/
+│   │   │   ├── enums/
+│   │   │   ├── models/
+│   │   │   ├── repositories/
+│   │   │   └── services/
+│   │   └── user/                # User & Role management
+│   └── resources/
+│       ├── db/migration/        # Flyway migrations (V1–V3, R__seed_dev_master_data.sql)
+│       ├── application.yml
+│       └── application-dev.yml
+└── test/
+    ├── java/com/koda/kodadesk/  # Unit, @DataJpaTest, MockMvc, Rollback & Concurrency tests
+    └── resources/
+        └── application-test.yml # Konfigurasi database PostgreSQL testing terpisah
 ```
 
-## Configuration
+# 5. Database Configuration
 
-Aplikasi menggunakan externalized configuration dengan dukungan Spring Profiles (dev dan prod). Tidak diperlukan konfigurasi database eksternal untuk menjalankan aplikasi ini.
+KodaDesk menggunakan PostgreSQL dengan Flyway dan spring.jpa.hibernate.ddl-auto=validate.
 
-## Environment Profiles
+Environment / application-dev.yml
 
-- dev (Default): Mengaktifkan kategori bawaan (data seeding), mengizinkan origin frontend lokal (http://localhost:5173), dan menampilkan detail health check.
-
-- prod: Membatasi origin CORS secara ketat dan menonaktifkan data seeding otomatis.
-
-## Key Application Properties (application.yml / application-dev.yml)
-
-```yml
+```yaml
 spring:
-  profiles:
-    active: dev
-  servlet:
-    multipart:
-      max-file-size: 5MB
-      max-request-size: 10MB
+  datasource:
+    url: jdbc:postgresql://localhost:5432/kodadesk
+    username: postgres
+    password: <your_password>
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
 
 kodadesk:
-  ticket:
-    max-page-size: 50
   storage:
-    upload-dir: ./uploads/tickets
-    allowed-mime-types:
-      - application/pdf
-      - image/png
-      - image/jpeg
-  cors:
-    allowed-origins:
-      - http://localhost:5173
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,metrics,info
+    root-directory: ./storage/uploads
 ```
 
-## How to Run
+# 6. Role & Permission
 
-Prerequisites
+![ticket-status-lifecycle](images/ticket-status-lifecycle.png)
 
-- JDK 21 atau lebih baru
-- Maven 3.9+ (atau gunakan Maven Wrapper ./mvnw yang tersedia di proyek)
+# 7. How to Run
 
-### 1. Clone Repository
+1. Pastikan PostgreSQL berjalan dan buat database kodadesk serta kodadesk_test (untuk testing).
 
-```Bash
-git clone https://github.com/bando9/koda-b1-weekly9
-cd kodadesk
+2. Atur environment variables (atau sesuaikan di application-dev.yml):
+
+```yaml
+DB_URL
+DB_USERNAME
+DB_PASSWORD
+JWT_SECRET (format Base64 yang valid)
 ```
 
-### 2. Run Automated Tests
+3.  Jalankan aplikasi:
 
-Jalankan seluruh unit test dan controller test sebelum menjalankan aplikasi:
+    ```bash
+    mvn spring-boot:run -Dspring-boot.run.profiles=dev
+    ```
 
-```Bash
-./mvnw clean test
+4.  Buka dokumentasi interaktif API (Scalar):
+    Akses http://localhost:9099/scalar (sesuaikan port pada konfigurasi), lakukan login di POST /api/auth/login, lalu tempel accessToken ke kolom Bearer Auth.
+
+# 8. How to Test
+
+Automated Test Suite
+
+Pastikan database kodadesk_test tersedia dan sesuai dengan src/test/resources/application-test.yml, lalu jalankan:
+
+contoh:
+
+```bash
+mvn test -Dtest=TicketServiceUnitTest#createShouldAutoRouteSupportTeamFromCategoryAndStartOpen
 ```
 
-### 3. Run Application
+# 9. Entity Diagram
 
-Jalankan aplikasi menggunakan Spring Boot Maven Plugin (default profile dev):
-
-```Bash
-./mvnw spring-boot:run
-```
-
-Untuk menjalankan dengan profile tertentu (misalnya prod):
-
-```Bash
-./mvnw spring-boot:run -Dspring-boot.run.profiles=prod
-```
-
-Aplikasi akan berjalan secara default di http://localhost:9099.
-
-API Documentation & Testing
-Interactive API Docs (Scalar UI)
-Setelah aplikasi berjalan, buka dokumentasi interaktif melalui browser:
-
-Scalar UI: http://localhost:9099/api
-
-OpenAPI JSON Spec: http://localhost:8080/v3/api-docs
-
-Health Check & Metrics (Actuator)
-Health Check: GET http://localhost:8080/actuator/health
-
-Application Metrics: GET http://localhost:8080/actuator/metrics
-
-### Main Endpoints Overview
-
-| Method   | Endpoint                                                | Description                                                        |
-| :------- | :------------------------------------------------------ | :----------------------------------------------------------------- |
-| `POST`   | `/api/categories`                                       | Membuat kategori baru                                              |
-| `GET`    | `/api/categories`                                       | Mengambil semua daftar kategori                                    |
-| `GET`    | `/api/categories/{id}`                                  | Mengambil detail kategori berdasarkan ID                           |
-| `PUT`    | `/api/categories/{id}`                                  | Memperbarui data kategori                                          |
-| `DELETE` | `/api/categories/{id}`                                  | Menghapus kategori (jika tidak digunakan tiket)                    |
-| `POST`   | `/api/tickets`                                          | Membuat tiket helpdesk baru (status: OPEN)                         |
-| `GET`    | `/api/tickets`                                          | Pencarian, filter (category, priority, status), sort, & pagination |
-| `GET`    | `/api/tickets/{id}`                                     | Mengambil detail tiket berdasarkan ID                              |
-| `PUT`    | `/api/tickets/{id}`                                     | Memperbarui data atau status tiket                                 |
-| `DELETE` | `/api/tickets/{id}`                                     | Menghapus tiket                                                    |
-| `POST`   | `/api/tickets/{id}/attachments`                         | Mengunggah file lampiran tiket (multipart/form-data)               |
-| `GET`    | `/api/tickets/{id}/attachments/{attachmentId}/download` | Mengunduh file lampiran berdasarkan ID                             |
+![erd-kodadesk](images/erd-kodadesk.png)
