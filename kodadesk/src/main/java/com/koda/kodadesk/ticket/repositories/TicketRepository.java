@@ -7,8 +7,11 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -19,7 +22,11 @@ import com.koda.kodadesk.ticket.enums.TicketStatus;
 import com.koda.kodadesk.ticket.enums.TicketType;
 import com.koda.kodadesk.ticket.models.Ticket;
 
-public interface TicketRepository extends JpaRepository<Ticket, Long> {
+public interface TicketRepository extends JpaRepository<Ticket, Long>, JpaSpecificationExecutor<Ticket> {
+
+    @Override
+    @EntityGraph(attributePaths = { "requester", "category", "supportTeam", "assignee" })
+    List<Ticket> findAll(Specification<Ticket> spec, Sort sort);
 
     @EntityGraph(attributePaths = { "requester", "category", "supportTeam", "assignee" })
     @Query("""

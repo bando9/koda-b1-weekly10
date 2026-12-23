@@ -2,11 +2,15 @@ package com.koda.kodadesk.ticket.services;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -16,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.koda.kodadesk.auth.enums.RoleCode;
 import com.koda.kodadesk.auth.models.User;
+import com.koda.kodadesk.auth.security.CurrentUserProvider;
 import com.koda.kodadesk.category.exceptions.CategoryNotFoundException;
 import com.koda.kodadesk.category.models.Category;
 import com.koda.kodadesk.category.repositories.CategoryRepository;
@@ -24,6 +29,7 @@ import com.koda.kodadesk.supportteammember.enums.TeamMemberRole;
 import com.koda.kodadesk.supportteammember.models.SupportTeamMember;
 import com.koda.kodadesk.supportteammember.repositories.SupportTeamMemberRepository;
 import com.koda.kodadesk.ticket.dtos.CreateTicketRequest;
+import com.koda.kodadesk.ticket.dtos.TicketFilterRequest;
 import com.koda.kodadesk.ticket.enums.TicketStatus;
 import com.koda.kodadesk.ticket.exceptions.AccessDeniedException;
 import com.koda.kodadesk.ticket.exceptions.InvalidTicketRequestException;
@@ -33,6 +39,9 @@ import com.koda.kodadesk.ticket.histories.repositories.TicketHistoryRepository;
 import com.koda.kodadesk.ticket.models.Ticket;
 import com.koda.kodadesk.ticket.repositories.TicketRepository;
 
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -42,6 +51,7 @@ public class TicketService {
     private final CategoryRepository categoryRepository;
     private final SupportTeamMemberRepository supportTeamMemberRepository;
     private final TicketHistoryRepository ticketHistoryRepository;
+    private final CurrentUserProvider currentUserProvider;
 
     // private final TicketProperties properties;
     // private final int MAX_PAGE_SIZE = 100;
@@ -99,6 +109,13 @@ public class TicketService {
                 "Ticket created and automatically routed to " + saved.getSupportTeam().getName());
 
         return saved;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Ticket> findAllEntitiesForExport(TicketFilterRequest filter) {
+        User currentUser = currentUserProvider.getCurrentUser();
+        Specification<Ticket> spec = buildScopedSpecification(currentUser, filter);
+        return ticketRepository.findAll(spec, Sort.by(Sort.Direction.DESC, Ticket::getCreatedAt));
     }
 
     @TrackExecutionTime
@@ -380,4 +397,53 @@ public class TicketService {
 
         return ticket;
     }
+
+    private Specification<Ticket> buildScopedSpecification(User currentUser, TicketFilterRequest filter) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            // 1. Scope berdasarkan RBAC
+            if (currentUser.hasRole(RoleCode.ADMIN)) {
+                // ADMIN bisa export semua tiket (tidak perlu filter tambahan)
+            } else if (currentUser.hasRole(RoleCode.SUPERVISOR) || currentUser.hasRole(RoleCode.AGENT)) {
+                // Hanya tiket di support team tempat user aktif sebagai member,
+                // atau tiket yang di-assign langsung ke dirinya
+                Subquery<Long> teamSubquery = query.subquery(Long.class);
+                Root<SupportTeamMember> memberRoot = teamSubquery.from(SupportTeamMember.class);
+                teamSubquery.select(memberRoot.get("supportTeam").get("id"))
+                        .where(
+                                cb.equal(memberRoot.get("user").get("id"), currentUser.getId()),
+                                cb.isTrue(memberRoot.get("isActive")));
+
+                Predicate inTeam = root.get("supportTeam").get("id").in(teamSubquery);
+                Predicate assignedToMe = cb.equal(root.get("assignee").get("id"), currentUser.getId());
+                predicates.add(cb.or(inTeam, assignedToMe));
+            } else {
+                // REQUESTER hanya boleh export tiket miliknya sendiri
+                predicates.add(cb.equal(root.get("requester").get("id"), currentUser.getId()));
+            }
+
+            // 2. Filter dinamis dari TicketFilterRequest (sesuaikan nama field DTO-mu)
+            if (filter != null) {
+                if (filter.status() != null) {
+                    predicates.add(cb.equal(root.get("status"), filter.status()));
+                }
+                if (filter.priority() != null) {
+                    predicates.add(cb.equal(root.get("priority"), filter.priority()));
+                }
+                if (filter.categoryId() != null) {
+                    predicates.add(cb.equal(root.get("category").get("id"), filter.categoryId()));
+                }
+                if (filter.keyword() != null && !filter.keyword().isBlank()) {
+                    String pattern = "%" + filter.keyword().trim().toLowerCase() + "%";
+                    Predicate matchTitle = cb.like(cb.lower(root.get("title")), pattern);
+                    Predicate matchNumber = cb.like(cb.lower(root.get("ticketNumber")), pattern);
+                    predicates.add(cb.or(matchTitle, matchNumber));
+                }
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+    }
+
 }

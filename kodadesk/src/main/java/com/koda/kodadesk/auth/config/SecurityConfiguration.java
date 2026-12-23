@@ -50,9 +50,10 @@ public class SecurityConfiguration {
                                                                 "/scalar/**",
                                                                 "/actuator/health")
                                                 .permitAll()
+                                                // report
+                                                .requestMatchers("/api/tickets/export/**").authenticated()
                                                 // Ticket
-                                                .requestMatchers(HttpMethod.GET, "/api/tickets/**")
-                                                .authenticated()
+                                                .requestMatchers(HttpMethod.GET, "/api/tickets/**").authenticated()
                                                 .requestMatchers(HttpMethod.POST, "/api/tickets")
                                                 .hasRole("REQUESTER")
                                                 .requestMatchers(HttpMethod.PATCH, "/api/tickets/{id:[0-9]+}/assign")
