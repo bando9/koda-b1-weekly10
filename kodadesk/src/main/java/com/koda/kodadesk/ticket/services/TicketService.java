@@ -267,11 +267,11 @@ public class TicketService {
     @PreAuthorize("hasRole('REQUESTER')")
     public Ticket confirmResolution(long id, Long expectedVersion, User requester) {
         Ticket ticket = getManagedTicketForUpdate(id, expectedVersion);
-        validateAssignedAgent(ticket, requester);
 
         if (!ticket.isOwnedBy(requester.getId())) {
             throw new AccessDeniedException("Only the ticket requester can confirm resolution");
         }
+
         TicketStatus oldStatus = ticket.getStatus();
         ticket.confirmResolution();
 

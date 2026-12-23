@@ -2,15 +2,33 @@
 @allowedOrigin = http://localhost:5173
 @disallowedOrigin = http://localhost:5555
 
+@adminPassword=Admin#123
+
+#login
+POST {{baseUrl}}/api/auth/me
+Accept: application/json
+Authorization: Bearer eyJraWQiOiJsVFJHRzRZazVIMlNLSEwyaGJ3a3RqaTVHLUpQS19sdkJJOTl5X0pRa0JjIiwidHlwIjoiSldUIiwiYWxnIjoiSFMyNTYifQ.eyJpc3MiOiJodHRwczovL2F1dGgua29kYWRlc2sudGVzdCIsInN1YiI6IjEiLCJhdWQiOiJrb2RhZGVzay1hcGkiLCJleHAiOjE3OTgwMTYwNjYsImlhdCI6MTc5ODAxMjQ2Niwicm9sZXMiOlsiQURNSU4iXX0.iTbc78RC2P6YZraQWa9GbtZwXmZklfzmjh04bJhL2nE
+
+
+
+
+# Content-Type: application/json
+
+# {
+#   "email": "admin@kodadesk.local",
+#   "password": "{{adminPassword}}"
+# }
+
 ### Create Category - Happy Path
 POST {{baseUrl}}/api/categories
 Content-Type: application/json
 Accept: application/json
 Origin: {{allowedOrigin}}
+Authorization: Bearer eyJraWQiOiJsVFJHRzRZazVIMlNLSEwyaGJ3a3RqaTVHLUpQS19sdkJJOTl5X0pRa0JjIiwidHlwIjoiSldUIiwiYWxnIjoiSFMyNTYifQ.eyJpc3MiOiJodHRwczovL2F1dGgua29kYWRlc2sudGVzdCIsInN1YiI6IjEiLCJhdWQiOiJrb2RhZGVzay1hcGkiLCJleHAiOjE3OTgwMTYwNjYsImlhdCI6MTc5ODAxMjQ2Niwicm9sZXMiOlsiQURNSU4iXX0.iTbc78RC2P6YZraQWa9GbtZwXmZklfzmjh04bJhL2nE
 
 {
-  "name": "Infrastructure",
-  "description": "Server, cloud, and network infrastructure issues"
+  "name": "example category",
+  "description": "example category description"
 }
 
 ### Create Category - Error Path: Duplicate Name (409 Conflict / 400 Bad Request)

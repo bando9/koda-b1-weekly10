@@ -3,6 +3,7 @@ package com.koda.kodadesk.category.services;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,16 +24,21 @@ public class CategoryService {
     private final CategoryRepository categoryRepository;
     private final SupportTeamRepository supportTeamRepository;
 
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
     public List<Category> findAll() {
         return categoryRepository.findAll();
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
     public Optional<Category> findById(long id) {
         validateId(id);
         return categoryRepository.findById(id);
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public Category create(CategoryRequest request) {
         String normalizedCode = normalizedString(request.code()).toUpperCase();
         String normalizedName = normalizedString(request.name());
@@ -60,6 +66,7 @@ public class CategoryService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public Category update(Long id, CategoryRequest request) {
         Category category = categoryRepository.findWithSupportTeamById(id)
                 .orElseThrow(() -> new CategoryNotFoundException("Category not found with id: " + id));
@@ -83,6 +90,7 @@ public class CategoryService {
 
     @TrackExecutionTime
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public boolean deletedById(long id) {
         validateId(id);
 

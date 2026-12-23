@@ -116,7 +116,7 @@ class TicketLifecycleAndSecurityIntegrationTest {
         .contentType(MediaType.APPLICATION_JSON)
         .content("""
             {
-              "body": "Catatan internal yang seharusnya ditolak",
+              "content": "Catatan internal yang seharusnya ditolak",
               "isInternal": true
             }
             """))

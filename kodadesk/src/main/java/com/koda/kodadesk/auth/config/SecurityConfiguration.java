@@ -81,6 +81,7 @@ public class SecurityConfiguration {
                                                                 "/api/tickets/{ticketId:[0-9]+}/attachments")
                                                 .hasAnyRole("REQUESTER", "AGENT", "SUPERVISOR", "ADMIN")
                                                 // Category
+                                                .requestMatchers(HttpMethod.GET, "/api/categories/**").hasRole("ADMIN")
                                                 .requestMatchers(HttpMethod.POST, "/api/categories").hasRole("ADMIN")
                                                 .requestMatchers(HttpMethod.PUT, "/api/categories/{id:[0-9]+}")
                                                 .hasRole("ADMIN")

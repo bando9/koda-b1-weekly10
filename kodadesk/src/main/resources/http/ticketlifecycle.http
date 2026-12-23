@@ -1,0 +1,310 @@
+@baseUrl = http://localhost:9099
+@password = Password#123
+@passwordAdmin = Admin#123
+
+### =========================================================
+### 0. LOGIN SEMUA ROLE (Simpan Token Otomatis)
+### =========================================================
+
+### Login ADMIN
+# @name loginAdmin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@kodadesk.local",
+  "password": "{{passwordAdmin}}"
+}
+
+###
+@adminToken = {{loginAdmin.response.body.accessToken}}
+
+### Login SUPERVISOR IT (IT-SUP)
+# @name loginSpvIt
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "budi.spv@kodadesk.local",
+  "password": "{{password}}"
+}
+
+###
+@spvItToken = {{loginSpvIt.response.body.accessToken}}
+
+### Login SUPERVISOR INFRA (NET-INFRA) - untuk uji cross-team RBAC
+# @name loginSpvInfra
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "dimas.spv@kodadesk.local",
+  "password": "{{password}}"
+}
+
+###
+@spvInfraToken = {{loginSpvInfra.response.body.accessToken}}
+
+### Login AGENT (Andi Pratama - IT-SUP)
+# @name loginAgentAndi
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "andi.agent@kodadesk.local",
+  "password": "{{password}}"
+}
+
+###
+@agentAndiToken = {{loginAgentAndi.response.body.accessToken}}
+
+### Login REQUESTER (Rina Wijaya)
+# @name loginReqRina
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "rina.req@kodadesk.local",
+  "password": "{{password}}"
+}
+
+###
+@reqRinaToken = {{loginReqRina.response.body.accessToken}}
+
+### Login REQUESTER lain (Eko Nugroho) - untuk uji ownership
+# @name loginReqEko
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "eko.req@kodadesk.local",
+  "password": "{{password}}"
+}
+
+###
+@reqEkoToken = {{loginReqEko.response.body.accessToken}}
+
+### =========================================================
+### 1. CREATE TICKET (POST /api/tickets)
+### =========================================================
+
+### [HAPPY] REQUESTER (Rina) membuat tiket baru di kategori HARDWARE (IT-SUP) -> version 0
+# @name createTicket
+POST {{baseUrl}}/api/tickets
+Authorization: Bearer {{reqRinaToken}}
+Content-Type: application/json
+
+{
+  "categoryId": 1,
+  "title": "Keyboard laptop beberapa tombol tidak berfungsi",
+  "description": "Tombol E dan Enter sering macet saat digunakan.",
+  "ticketType": "INCIDENT",
+  "priority": "HIGH"
+}
+
+###
+@ticketId = {{createTicket.response.body.id}}
+
+### [ERROR] 400 Bad Request - validasi gagal (title & categoryId kosong)
+POST {{baseUrl}}/api/tickets
+Authorization: Bearer {{reqRinaToken}}
+Content-Type: application/json
+
+{
+  "title": "",
+  "description": "Deskripsi tanpa judul dan kategori",
+  "ticketType": "INCIDENT",
+  "priority": "MEDIUM"
+}
+
+### =========================================================
+### 2. GET TICKET DETAIL (GET /api/tickets/{id})
+### =========================================================
+
+### [HAPPY] REQUESTER pemilik (Rina) melihat detail tiketnya sendiri
+GET {{baseUrl}}/api/tickets/{{ticketId}}
+Authorization: Bearer {{reqRinaToken}}
+
+### [ERROR] 403 Forbidden - REQUESTER lain (Eko) mencoba mengakses tiket milik Rina
+GET {{baseUrl}}/api/tickets/{{ticketId}}
+Authorization: Bearer {{reqEkoToken}}
+
+### =========================================================
+### 3. LIST & SUMMARY TICKETS (GET /api/tickets & /summary)
+### =========================================================
+
+### [HAPPY] Filter, sorting, & pagination
+GET {{baseUrl}}/api/tickets?status=OPEN&priority=HIGH&page=1&size=10
+Authorization: Bearer {{spvItToken}}
+
+### [ERROR] 401 Unauthorized - akses list tiket tanpa token
+GET {{baseUrl}}/api/tickets
+
+### [HAPPY] Summary scoped sesuai role
+GET {{baseUrl}}/api/tickets/summary
+Authorization: Bearer {{reqRinaToken}}
+
+### [ERROR] 401 Unauthorized - akses summary tanpa token
+GET {{baseUrl}}/api/tickets/summary
+
+### =========================================================
+### 4. ASSIGN TICKET (PATCH /api/tickets/{id}/assign)
+### =========================================================
+
+### [HAPPY] SUPERVISOR IT-SUP assign tiket ke agent.andi (version 0 -> 1)
+# @name assignTicket
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/assign
+Authorization: Bearer {{spvItToken}}
+Content-Type: application/json
+
+{
+  "agentUserId": 3,
+  "version": {{createTicket.response.body.version}}
+}
+
+### [ERROR] 403 Forbidden - SUPERVISOR dari tim lain (NET-INFRA) assign tiket milik IT-SUP
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/assign
+Authorization: Bearer {{spvInfraToken}}
+Content-Type: application/json
+
+{
+  "agentUserId": 3,
+  "version": {{assignTicket.response.body.version}}
+}
+
+### [ERROR] 409 Conflict - Stale version (pakai version 0 yang sudah usang)
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/assign
+Authorization: Bearer {{spvItToken}}
+Content-Type: application/json
+
+{
+  "agentUserId": 3,
+  "version": 0
+}
+
+### =========================================================
+### 5. TICKET COMMENTS (POST /api/tickets/{ticketId}/comments)
+### =========================================================
+
+### [HAPPY] REQUESTER (Rina) menambahkan komentar publik
+POST {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{reqRinaToken}}
+Content-Type: application/json
+
+{
+  "content": "Tambahan info: tombol bermasalah sejak kemarin sore.",
+  "isInternal": false
+}
+
+### [ERROR] 403 Forbidden - REQUESTER mencoba membuat internal note
+POST {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{reqRinaToken}}
+Content-Type: application/json
+
+{
+  "content": "Catatan internal yang seharusnya ditolak untuk requester",
+  "isInternal": true
+}
+
+### [HAPPY] AGENT (Andi) menambahkan komentar balasan
+POST {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{agentAndiToken}}
+Content-Type: application/json
+
+{
+  "content": "Baik Bu Rina, unit akan segera kami cek dan siapkan pengganti sementara.",
+  "isInternal": false
+}
+
+### [ERROR] 403 Forbidden - REQUESTER lain (Eko) mencoba komentar di tiket Rina
+POST {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{reqEkoToken}}
+Content-Type: application/json
+
+{
+  "content": "Komentar dari user yang tidak berhak",
+  "isInternal": false
+}
+
+### =========================================================
+### 6. GET COMMENTS (GET /api/tickets/{ticketId}/comments)
+### =========================================================
+
+### [HAPPY] Pemilik tiket (Rina) melihat komentar pada tiketnya
+GET {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{reqRinaToken}}
+
+### [ERROR] 403 Forbidden - REQUESTER lain (Eko) melihat komentar tiket Rina
+GET {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{reqEkoToken}}
+
+### =========================================================
+### 7. START WORKING (PATCH /api/tickets/{id}/start)
+### =========================================================
+
+### [HAPPY] AGENT (Andi) mulai mengerjakan tiket (version 1 -> 2)
+# @name startTicket
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/start
+Authorization: Bearer {{agentAndiToken}}
+Content-Type: application/json
+
+{
+  "version": {{assignTicket.response.body.version}}
+}
+
+### [ERROR] 403 Forbidden - REQUESTER mencoba start ticket
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/start
+Authorization: Bearer {{reqRinaToken}}
+Content-Type: application/json
+
+{
+  "version": {{startTicket.response.body.version}}
+}
+
+### =========================================================
+### 8. RESOLVE TICKET (PATCH /api/tickets/{id}/resolve)
+### =========================================================
+
+### [HAPPY] AGENT (Andi) menyelesaikan tiket (version 2 -> 3)
+# @name resolveTicket
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/resolve
+Authorization: Bearer {{agentAndiToken}}
+Content-Type: application/json
+
+{
+  "resolutionSummary": "Keyboard unit sudah diganti baru dan seluruh tombol berfungsi normal.",
+  "version": {{startTicket.response.body.version}}
+}
+
+### [ERROR] 409 Conflict - resolve dengan version lama
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/resolve
+Authorization: Bearer {{agentAndiToken}}
+Content-Type: application/json
+
+{
+  "resolutionSummary": "Coba resolve dengan versi lama",
+  "version": 0
+}
+
+### =========================================================
+### 9. CONFIRM RESOLUTION / CLOSE TICKET (PATCH /api/tickets/{id}/confirm)
+### =========================================================
+
+### [ERROR] 403 Forbidden - REQUESTER lain (Eko) mencoba konfirmasi tiket milik Rina
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/confirm
+Authorization: Bearer {{reqEkoToken}}
+Content-Type: application/json
+
+{
+  "version": {{resolveTicket.response.body.version}}
+}
+
+### [HAPPY] REQUESTER (Rina) konfirmasi & tutup tiket yang sudah RESOLVED (version 3 -> 4)
+# @name confirmTicket
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/confirm
+Authorization: Bearer {{reqRinaToken}}
+Content-Type: application/json
+
+{
+  "version": {{resolveTicket.response.body.version}}
+}
