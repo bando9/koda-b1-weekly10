@@ -1,0 +1,76 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@theme inline {
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+
+  /* Warna semantik KodaDesk */
+  --color-primary: #244fc7;
+  --color-primary-hover: #1d3fa6;
+  --color-primary-soft: #eef2ff;
+  --color-sidebar: #14243e;
+  --color-background: #f4f6fa;
+  --color-surface: #ffffff;
+  --color-text-primary: #192b4c;
+  --color-text-secondary: #64748b;
+  --color-border: #e2e8f0;
+  --color-focus-ring: #2563eb;
+
+  /* Status */
+  --color-status-green: #166534;
+  --color-status-green-bg: #dcfce7;
+  --color-status-amber: #92400e;
+  --color-status-amber-bg: #fef3c7;
+  --color-status-red: #b91c1c;
+  --color-status-red-bg: #fee2e2;
+
+  /* Radius (Surface 12px / Controls 8px) */
+  --radius-card: 0.75rem;
+  --radius-control: 0.5rem;
+}
+
+@utility text-page-heading {
+  font-size: 1.75rem; /* 28px */
+  line-height: 2.25rem; /* 36px */
+  font-weight: 600; /* Semibold */
+  letter-spacing: -0.02em;
+}
+
+@utility text-section-heading {
+  font-size: 1.25rem; /* 20px */
+  line-height: 1.75rem; /* 28px */
+  font-weight: 600; /* Semibold */
+  letter-spacing: -0.01em;
+}
+
+@utility text-body {
+  font-size: 0.875rem; /* 14px */
+  line-height: 1.25rem; /* 20px */
+  font-weight: 400; /* Regular */
+}
+
+@utility text-label {
+  font-size: 0.75rem; /* 12px */
+  line-height: 1rem; /* 16px */
+  font-weight: 500; /* Medium */
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    @apply text-body antialiased;
+  }
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-background);
+    color: var(--color-text-primary);
+  }
+  html {
+    @apply font-sans;
+  }
+}
