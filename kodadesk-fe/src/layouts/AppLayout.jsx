@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import { Bell, ChevronDown, Headset, LayoutGrid, Menu } from "lucide-react";
+import { ChevronDown, Headset, LayoutGrid, Menu } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { getNavGroupsForRoles } from "@/config/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
+import { NotificationsPopover } from "@/pages/notifications/components/NotificationsPopover";
 
 function getInitials(name = "") {
   return name
@@ -104,7 +105,7 @@ function SidebarContent({ navGroups, user, onItemClick }) {
   );
 }
 
-export function AppLayout({ unreadCount = 0 }) {
+export function AppLayout() {
   const { user } = useAuth();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -176,18 +177,7 @@ export function AppLayout({ unreadCount = 0 }) {
 
           {/* Right Actions: Notifications & Avatar */}
           <div className="flex shrink-0 items-center gap-3">
-            <Link
-              to="/notifications"
-              className="relative flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-text-primary transition-colors hover:bg-background"
-              aria-label="Notifications"
-            >
-              <Bell className="h-4 w-4" aria-hidden="true" />
-              {unreadCount > 0 && (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-white">
-                  {unreadCount}
-                </span>
-              )}
-            </Link>
+            <NotificationsPopover />
 
             <Link
               to="/profile"

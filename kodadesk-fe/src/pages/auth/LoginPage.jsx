@@ -5,7 +5,6 @@ import { FormField } from "@/components/shared/FormField";
 import { AppButton } from "@/components/shared/AppButton";
 import { StatusBanner } from "@/components/shared/StatusBanner";
 import { useNavigate } from "react-router";
-// import { StatusBanner } from "@/components/common/StatusBanner";
 
 export function LoginPage({ onLoginSuccess, initialError = "" }) {
   const [form, setForm] = useState({ username: "", password: "" });
@@ -54,7 +53,7 @@ export function LoginPage({ onLoginSuccess, initialError = "" }) {
   };
 
   return (
-    <Card className="w-full max-w-[440px] rounded-surface border border-border bg-surface p-8 shadow-none">
+    <Card className="w-full max-w-110 rounded-surface border border-border bg-surface p-8 shadow-none">
       {/* Header Form */}
       <div className="mb-6 flex flex-col gap-1.5">
         <p className="text-[11px] font-semibold tracking-wider text-primary uppercase">
@@ -101,7 +100,7 @@ export function LoginPage({ onLoginSuccess, initialError = "" }) {
             type="button"
             variant="ghost"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="mt-[22px] shrink-0 px-2 hover:bg-transparent"
+            className="mt-5.5 shrink-0 px-2 hover:bg-transparent"
             aria-label={showPassword ? "Hide password" : "Show password"}
           >
             {showPassword ? (
