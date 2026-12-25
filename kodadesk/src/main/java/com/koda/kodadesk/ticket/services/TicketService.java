@@ -144,10 +144,17 @@ public class TicketService {
             throw new InvalidTicketRequestException("agent account or support team is inactive");
         }
 
+        User agent = agentMember.getUser();
+        if (!agent.hasRole(RoleCode.AGENT)) {
+            throw new InvalidTicketRequestException("Ticket can only assigned to a user with role AGENT only");
+        }
+
+        if (ticket.getAssignee() != null && ticket.getId().equals(agent.getId())) {
+            throw new InvalidTicketRequestException("Ticket is already assigned to" + agent.getFullName());
+        }
+
         String oldAssignee = ticket.getAssignee() != null ? ticket.getAssignee().getUsername() : null;
         Map<String, Object> oldValues = oldAssignee != null ? Map.of("assignee", oldAssignee) : null;
-
-        User agent = agentMember.getUser();
 
         ticket.assignTo(agent);
 

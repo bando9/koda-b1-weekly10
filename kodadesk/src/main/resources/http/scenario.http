@@ -1,0 +1,346 @@
+@baseUrl = http://localhost:9099
+@password = Password#123
+@passwordAdmin = Admin#123
+
+### =========================================================
+### 0. LOGIN SEMUA ROLE (Database Development)
+### =========================================================
+
+### Login ADMIN
+# @name loginAdmin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@kodadesk.local",
+  "password": "{{passwordAdmin}}"
+}
+
+###
+@adminToken = {{loginAdmin.response.body.accessToken}}
+
+### Login SUPERVISOR IT (IT-SUP) - Budi Santoso
+# @name loginSpvIt
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "budi.spv@kodadesk.local",
+  "password": "{{password}}"
+}
+
+###
+@spvItToken = {{loginSpvIt.response.body.accessToken}}
+
+### Login SUPERVISOR INFRA (NET-INFRA) - Dimas Saputra
+# @name loginSpvInfra
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "dimas.spv@kodadesk.local",
+  "password": "{{password}}"
+}
+
+###
+@spvInfraToken = {{loginSpvInfra.response.body.accessToken}}
+
+### Login AGENT IT-SUP - Andi Pratama
+# @name loginAgentAndi
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "andi.agent@kodadesk.local",
+  "password": "{{password}}"
+}
+
+###
+@agentAndiToken = {{loginAgentAndi.response.body.accessToken}}
+
+### Login AGENT IT-SUP - Siti Rahma
+# @name loginAgentSiti
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "siti.agent@kodadesk.local",
+  "password": "{{password}}"
+}
+
+###
+@agentSitiToken = {{loginAgentSiti.response.body.accessToken}}
+
+### Login REQUESTER - Rina Wijaya
+# @name loginReqRina
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "rina.req@kodadesk.local",
+  "password": "{{password}}"
+}
+
+###
+@reqRinaToken = {{loginReqRina.response.body.accessToken}}
+
+### Login REQUESTER lain - Eko Nugroho
+# @name loginReqEko
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "eko.req@kodadesk.local",
+  "password": "{{password}}"
+}
+
+###
+@reqEkoToken = {{loginReqEko.response.body.accessToken}}
+
+### =========================================================
+### SKENARIO 1:
+### Requester membuat ticket Hardware; otomatis masuk ke IT-SUP
+### dengan status OPEN dan ticketNumber unik.
+### =========================================================
+
+### [1.1 HAPPY] Rina membuat ticket kategori HARDWARE (id: 1 -> auto-route IT-SUP)
+# @name createTicket
+POST {{baseUrl}}/api/tickets
+Authorization: Bearer {{reqRinaToken}}
+Content-Type: application/json
+
+{
+  "categoryId": 1,
+  "title": "Laptop tidak menyala saat tekan tombol power",
+  "description": "Indikator charging menyala namun layar tetap mati sejak pagi.",
+  "ticketType": "INCIDENT",
+  "priority": "HIGH"
+}
+
+###
+@ticketId = {{createTicket.response.body.id}}
+
+### [1.2 VERIFY] Rina melihat detail tiket (cek status=OPEN, supportTeam.code=IT-SUP, version=0)
+GET {{baseUrl}}/api/tickets/{{ticketId}}
+Authorization: Bearer {{reqRinaToken}}
+
+### =========================================================
+### SKENARIO 2:
+### Supervisor IT Support menugaskan agent anggota tim;
+### Supervisor dari tim lain (NET-INFRA) ditolak 403.
+### =========================================================
+
+### [2.1 ERROR - 403] Supervisor NET-INFRA (Dimas) mencoba assign tiket milik IT-SUP
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/assign
+Authorization: Bearer {{spvInfraToken}}
+Content-Type: application/json
+
+{
+  "agentUserId": 2,
+  "version": {{createTicket.response.body.version}}
+}
+
+### [2.2 HAPPY - 200] Supervisor IT-SUP (Budi) assign tiket ke agent.andi (version 0 -> 1)
+# @name assignTicket
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/assign
+Authorization: Bearer {{spvItToken}}
+Content-Type: application/json
+
+{
+  "agentUserId": 3,
+  "version": {{createTicket.response.body.version}}
+}
+
+### =========================================================
+### SKENARIO 3:
+### Agent memulai pekerjaan, tambah public reply & internal note,
+### hold tiket bila diperlukan, lalu resolve dengan resolution summary.
+### =========================================================
+
+### [3.1 HAPPY - 200] Agent Andi mulai mengerjakan tiket (version 1 -> 2, status IN_PROGRESS)
+# @name startTicket
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/start
+Authorization: Bearer {{agentAndiToken}}
+Content-Type: application/json
+
+{
+  "version": {{assignTicket.response.body.version}}
+}
+
+### [3.2 HAPPY - 201] Agent Andi mengirim PUBLIC REPLY (terlihat oleh Requester)
+POST {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{agentAndiToken}}
+Content-Type: application/json
+
+{
+  "content": "Halo Bu Rina, unit sedang kami periksa bagian adaptor dan motherboard.",
+  "isInternal": false
+}
+
+### [3.3 HAPPY - 201] Agent Andi mengirim INTERNAL NOTE (hanya terlihat tim support)
+POST {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{agentAndiToken}}
+Content-Type: application/json
+
+{
+  "content": "Internal: Cek stok IC power cadangan di gudang IT lantai 3.",
+  "isInternal": true
+}
+
+### [3.4 VERIFY] Requester Rina membaca komentar (internal note tidak boleh muncul)
+GET {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{reqRinaToken}}
+
+### [3.5 HAPPY - 200] Agent Andi menahan tiket / HOLD (version 2 -> 3, status PENDING)
+# @name holdTicket
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/hold
+Authorization: Bearer {{agentAndiToken}}
+Content-Type: application/json
+
+{
+  "reason": "Menunggu suku cadang adaptor pengganti dari vendor.",
+  "version": {{startTicket.response.body.version}}
+}
+
+### [3.6 HAPPY - 200] Agent Andi melanjutkan kembali pekerjaan / START (version 3 -> 4)
+# @name resumeTicket
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/continue
+Authorization: Bearer {{agentAndiToken}}
+Content-Type: application/json
+
+{
+  "version": {{holdTicket.response.body.version}}
+}
+
+### [3.7 HAPPY - 200] Agent Andi menyelesaikan tiket / RESOLVE (version 4 -> 5)
+# @name resolveTicket
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/resolve
+Authorization: Bearer {{agentAndiToken}}
+Content-Type: application/json
+
+{
+  "resolutionSummary": "Adaptor power telah diganti baru dan laptop menyala normal.",
+  "version": {{resumeTicket.response.body.version}}
+}
+
+### =========================================================
+### SKENARIO 4:
+### Requester mengonfirmasi penyelesaian / reopen tiket RESOLVED.
+### =========================================================
+
+### [4.5 HAPPY - 200] Rina membuka kembali / REOPEN tiket RESOLVED (version 5 -> 6)
+# @name reopenTicket
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/reopen
+Authorization: Bearer {{reqRinaToken}}
+Content-Type: application/json
+
+{
+  "reason": "Setelah dicoba 15 menit, layar sempat berkedip lagi.",
+  "version": {{resolveTicket.response.body.version}}
+}
+
+### [4.6 HAPPY - 200] Agent Andi resolve ulang (version 6 -> 7)
+# @name reResolveTicket
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/resolve
+Authorization: Bearer {{agentAndiToken}}
+Content-Type: application/json
+
+{
+  "resolutionSummary": "Kabel fleksibel layar telah dikencangkan dan lolos stress test 2 jam.",
+  "version": {{reopenTicket.response.body.version}}
+}
+
+### [4.7 ERROR - 403] Requester lain (Eko) mencoba konfirmasi tiket milik Rina
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/confirm
+Authorization: Bearer {{reqEkoToken}}
+Content-Type: application/json
+
+{
+  "version": {{reResolveTicket.response.body.version}}
+}
+
+### [4.8 HAPPY - 200] Rina mengonfirmasi penyelesaian & menutup tiket / CLOSED (version 7 -> 8)
+# @name confirmTicket
+PATCH {{baseUrl}}/api/tickets/{{ticketId}}/confirm
+Authorization: Bearer {{reqRinaToken}}
+Content-Type: application/json
+
+{
+  "version": {{reResolveTicket.response.body.version}}
+}
+
+### =========================================================
+### SKENARIO 5:
+### Dua supervisor mencoba assignment dengan version yang sama;
+### satu berhasil (200), satu mendapat conflict (409), history konsisten.
+### =========================================================
+
+### [5.1 SETUP] Rina membuat tiket kedua untuk uji optimistic locking
+# @name createTicketConcurrency
+POST {{baseUrl}}/api/tickets
+Authorization: Bearer {{reqRinaToken}}
+Content-Type: application/json
+
+{
+  "categoryId": 1,
+  "title": "Printer lantai 2 paper jam berulang",
+  "description": "Kertas selalu tersangkut di tray 1.",
+  "ticketType": "INCIDENT",
+  "priority": "MEDIUM"
+}
+
+###
+@ticket2Id = {{createTicketConcurrency.response.body.id}}
+
+### [5.2 HAPPY - 200] Supervisor 1 (Budi) assign ke agent.andi dengan version 0 -> SUKSES (version jadi 1)
+PATCH {{baseUrl}}/api/tickets/{{ticket2Id}}/assign
+Authorization: Bearer {{spvItToken}}
+Content-Type: application/json
+
+{
+  "agentUserId": 3,
+  "version": 0
+}
+
+### [5.3 ERROR - 409] Supervisor 2 (Admin) assign ke agent.siti dengan version 0 yang sama -> CONFLICT
+PATCH {{baseUrl}}/api/tickets/{{ticket2Id}}/assign
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "agentUserId": 3,
+  "version": 0
+}
+
+### [5.4 VERIFY] Cek history tiket kedua (hanya boleh ada 1 CREATED dan 1 ASSIGNED ke agent.andi)
+GET {{baseUrl}}/api/tickets/{{ticket2Id}}/histories
+Authorization: Bearer {{spvItToken}}
+
+### =========================================================
+### SKENARIO 6:
+### Setelah restart server, data & metadata attachment tetap tersedia.
+### Filter & CSV export tidak membocorkan tiket di luar scope akses.
+### (Restart aplikasi Spring Boot terlebih dahulu sebelum menjalankan blok ini)
+### =========================================================
+
+### [6.1 VERIFY] Data tiket tetap ada setelah restart
+GET {{baseUrl}}/api/tickets/{{ticketId}}
+Authorization: Bearer {{reqRinaToken}}
+
+### [6.2 VERIFY] Metadata attachment tetap ada setelah restart
+GET {{baseUrl}}/api/tickets/{{ticketId}}/attachments
+Authorization: Bearer {{reqRinaToken}}
+
+### [6.3 VERIFY] Filter list tiket sebagai REQUESTER (Rina) - hanya tiket milik Rina
+GET {{baseUrl}}/api/tickets?status=CLOSED&page=1&size=10
+Authorization: Bearer {{reqRinaToken}}
+
+### [6.4 VERIFY] CSV Export sebagai REQUESTER (Rina) - hanya berisi tiket milik Rina (tanpa tiket Eko)
+GET {{baseUrl}}/api/tickets/export?status=OPEN
+Authorization: Bearer {{reqRinaToken}}
+Accept: text/csv
+
+### [6.5 VERIFY] CSV Export sebagai SUPERVISOR NET-INFRA (Dimas) - tidak membocorkan tiket IT-SUP
+GET {{baseUrl}}/api/tickets/export?status=OPEN
+Authorization: Bearer {{spvInfraToken}}
+Accept: text/csv

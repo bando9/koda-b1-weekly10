@@ -17,3 +17,4 @@ SET role_id = 4
 where user_id = 9;
 
 
+delete from tickets where id = 3;
