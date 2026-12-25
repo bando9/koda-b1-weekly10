@@ -34,8 +34,7 @@ import com.koda.kodadesk.ticket.enums.TicketStatus;
 import com.koda.kodadesk.ticket.exceptions.AccessDeniedException;
 import com.koda.kodadesk.ticket.exceptions.InvalidTicketRequestException;
 import com.koda.kodadesk.ticket.exceptions.ResourceNotFoundException;
-import com.koda.kodadesk.ticket.histories.models.TicketHistory;
-import com.koda.kodadesk.ticket.histories.repositories.TicketHistoryRepository;
+import com.koda.kodadesk.ticket.histories.services.TicketHistoryService;
 import com.koda.kodadesk.ticket.models.Ticket;
 import com.koda.kodadesk.ticket.repositories.TicketRepository;
 
@@ -50,7 +49,7 @@ public class TicketService {
     private final TicketRepository ticketRepository;
     private final CategoryRepository categoryRepository;
     private final SupportTeamMemberRepository supportTeamMemberRepository;
-    private final TicketHistoryRepository ticketHistoryRepository;
+    private final TicketHistoryService historyService;
     private final CurrentUserProvider currentUserProvider;
 
     // private final TicketProperties properties;
@@ -97,7 +96,7 @@ public class TicketService {
 
         Ticket saved = ticketRepository.saveAndFlush(ticket);
 
-        recordHistory(
+        historyService.recordHistory(
                 saved,
                 requester,
                 "CREATED",
@@ -158,7 +157,7 @@ public class TicketService {
 
         ticket.assignTo(agent);
 
-        recordHistory(
+        historyService.recordHistory(
                 ticket,
                 supervisor,
                 "ASSIGNED",
@@ -179,7 +178,7 @@ public class TicketService {
         TicketStatus oldStatus = ticket.getStatus();
         ticket.startWorking();
 
-        recordHistory(
+        historyService.recordHistory(
                 ticket,
                 agent,
                 "STARTED",
@@ -205,7 +204,7 @@ public class TicketService {
         TicketStatus oldStatus = ticket.getStatus();
         ticket.hold(normalizedReason);
 
-        recordHistory(
+        historyService.recordHistory(
                 ticket,
                 agent,
                 "HELD",
@@ -226,7 +225,7 @@ public class TicketService {
         TicketStatus oldStatus = ticket.getStatus();
         ticket.continueWorking();
 
-        recordHistory(
+        historyService.recordHistory(
                 ticket,
                 agent,
                 "CONTINUED",
@@ -252,7 +251,7 @@ public class TicketService {
         TicketStatus oldStatus = ticket.getStatus();
         ticket.resolve(normalizedSummary);
 
-        recordHistory(
+        historyService.recordHistory(
                 ticket,
                 agent,
                 "RESOLVED",
@@ -275,7 +274,7 @@ public class TicketService {
         TicketStatus oldStatus = ticket.getStatus();
         ticket.reopen();
 
-        recordHistory(
+        historyService.recordHistory(
                 ticket,
                 requester,
                 "REOPENED",
@@ -299,7 +298,7 @@ public class TicketService {
         TicketStatus oldStatus = ticket.getStatus();
         ticket.confirmResolution();
 
-        recordHistory(
+        historyService.recordHistory(
                 ticket,
                 requester,
                 "CLOSED",
@@ -343,7 +342,7 @@ public class TicketService {
         TicketStatus oldStatus = ticket.getStatus();
         ticket.cancel(normalizedReason);
 
-        recordHistory(
+        historyService.recordHistory(
                 ticket,
                 actor,
                 "CANCELLED",
@@ -376,17 +375,6 @@ public class TicketService {
         String datePart = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
         String randomPart = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
         return "TKT-" + datePart + "-" + randomPart;
-    }
-
-    private void recordHistory(
-            Ticket ticket,
-            User actor,
-            String action,
-            Map<String, Object> oldValues,
-            Map<String, Object> newValues,
-            String description) {
-        TicketHistory history = new TicketHistory(ticket, actor, action, oldValues, newValues, description);
-        ticketHistoryRepository.save(history);
     }
 
     private Ticket getManagedTicketForUpdate(long id, Long expectedVersion) {
